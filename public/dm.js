@@ -81,7 +81,7 @@
   }
 
   const canShield = (r) => !!(r.ok && r.dice && !r.crit && (s.dm.guards || []).includes(r.target));
-  let shownRoll = null;
+  let shownRoll = null, rollAt = 0; // rollAt: an attack has just taken the place of the panel, so a tap was meant for that
   function rollWords(r) {
     const by = token(r.by), to = token(r.target), a = actionOf(by, r.key), who = by ? by.name : r.name || 'Somebody', k = sheet(to);
     return { by, to, a, who, whom: to ? to.name : r.target ? 'somebody' : '', what: (a && a.name) || r.label || 'Attack', ac: k ? k.ac + ((s.dm.shields || []).includes(r.target) ? 5 : 0) : null, save: a && a.save, sure: a && !a.save && a.hit === null };
@@ -91,11 +91,11 @@
     if (!r) { put(el, ''); put($('#queue'), ''); shownRoll = null; return; }
     const w = rollWords(r), mod = Number.isFinite(r.mod) ? (r.mod < 0 ? ` − ${-r.mod}` : ` + ${r.mod}`) : '';
     const math = w.sure ? `<b class="total">Sure</b><span class="vs">This one never misses</span>`
-      : `<b class="total">${esc(r.total)}</b><span class="vs">${w.save ? `${esc(w.whom)} needs <b>${w.save.dc}</b> to avoid it` : `against armor <b>${w.ac ?? '?'}</b>`}<small>${r.adv ? 'Advantage, higher of two dice. ' : r.dis ? `Disadvantage, lower of two dice: ${esc(r.why || 'the target dodges')}. ` : ''}${Number.isFinite(r.d20) ? `Rolled ${r.d20}${mod}${r.d20 === 20 && !w.save ? ', a natural 20' : r.d20 === 1 && !w.save ? ', a natural 1' : ''}` : ''}</small></span>`;
+      : `<b class="total">${esc(r.total)}</b><span class="vs">${w.save ? `${esc(w.whom)} needs <b>${w.save.dc}</b> to avoid it` : `against armor <b>${w.ac ?? '?'}</b>`}<small>${r.adv ? 'Advantage, higher of two dice. ' : r.dis ? `Disadvantage, lower of two dice: ${esc(r.why || 'the target dodges')}. ` : ''}${Number.isFinite(r.d20) ? `Rolled ${r.dice && r.dice.length > 1 && (r.adv || r.dis) ? r.dice.join(' and ') + ', keeps ' : ''}${r.d20}${mod}${r.d20 === 20 && !w.save ? ', a natural 20' : r.d20 === 1 && !w.save ? ', a natural 1' : ''}` : ''}</small></span>`;
     const dmg = r.dmg != null ? `<p class="dmg"><b>${esc(typeof r.dmg === 'object' ? r.dmg.total : r.dmg)}</b> ${w.a && w.a.dmgType ? esc(w.a.dmgType) + ' ' : ''}damage if it hits${r.crit ? ', dice doubled' : ''}</p>` : '';
     put(el, `<div class="card"><h2>${w.by ? face(w.by) : ''}<span><b>${esc(w.who)}</b> ${w.whom ? `attacks <b>${esc(w.whom)}</b>` : ''}<small>${r.opp ? 'Opportunity attack, as it walks away: ' : ''}${esc(w.what)}</small></span></h2><div class="math">${math}</div>${dmg}${canShield(r) ? `<p class="wait4">${esc(w.whom)} may still cast Shield. Give them a moment.</p>` : ''}${r.dice ? `<div class="edge">${[['adv', 'Advantage'], ['dis', 'Disadvantage']].map(([k, w]) => `<button type="button" data-do="edge" data-on="${k}" data-k="e-${k}" aria-pressed="${!!r[k]}">${w}</button>`).join('')}</div>` : ''}
-      <div class="verdict"><button type="button" class="hit${r.ok ? ' yes' : ''}" data-do="hit" data-k="hit"><b>${w.save ? 'Fails' : 'Hit'} ${kbd('H')}</b><small>${r.ok ? 'Suggested' : '&nbsp;'}</small></button><button type="button" class="miss${r.ok ? '' : ' yes'}" data-do="miss" data-k="miss"><b>${w.save ? 'Saves' : 'Miss'} ${kbd('M')}</b><small>${r.half ? 'half damage' : ''}${r.ok ? '&nbsp;' : (r.half ? ', ' : '') + 'Suggested'}</small></button></div></div>`);
-    if (shownRoll !== r.n) { shownRoll = r.n; $('#tray').scrollTop = 0; $('#say').textContent = `${w.who} ${w.whom ? 'attacks ' + w.whom : ''}, ${w.what}. ${w.sure ? '' : r.total + '. '}Suggested: ${r.ok ? 'hit' : 'miss'}.`; }
+      <div class="verdict">${w.sure ? `<button type="button" class="hit yes only" data-do="hit" data-k="hit"><b>Deal ${esc(r.dmg)} damage ${kbd('H')}</b></button></div></div>` : `<button type="button" class="hit${r.ok ? ' yes' : ''}" data-do="hit" data-k="hit"><b>${w.save ? 'Fails' : 'Hit'} ${kbd('H')}</b><small>${r.ok ? 'Suggested' : '&nbsp;'}</small></button><button type="button" class="miss${r.ok ? '' : ' yes'}" data-do="miss" data-k="miss"><b>${w.save ? 'Saves' : 'Miss'} ${kbd('M')}</b><small>${r.half ? 'half damage' : ''}${r.ok ? '&nbsp;' : (r.half ? ', ' : '') + 'Suggested'}</small></button></div></div>`}`);
+    if (shownRoll !== r.n) { if (shownRoll == null) rollAt = Date.now(); shownRoll = r.n; $('#tray').scrollTop = 0; $('#say').textContent = `${w.who} ${w.whom ? 'attacks ' + w.whom : ''}, ${w.what}. ${w.sure ? '' : r.total + '. '}Suggested: ${r.ok ? 'hit' : 'miss'}.`; }
     el.classList.toggle('wait', shut(g));
     put($('#queue'), list.length > 1 ? `<h3>${list.length - 1} more waiting</h3><ol>${list.slice(1).map((x) => { const q = rollWords(x); return `<li><b>${esc(q.who)}</b> ${q.whom ? `attacks <b>${esc(q.whom)}</b>, ` : ''}${esc(q.what)}${q.sure ? '' : `: ${esc(x.total)}`}</li>`; }).join('')}</ol>` : '');
   }
@@ -116,9 +116,9 @@
       <div class="steps">${[-5, -1, 1, 5].map((n) => `<button type="button" data-do="hp" data-by="${n}" data-k="hp${n}" aria-label="${n < 0 ? 'Lose' : 'Gain'} ${Math.abs(n)}">${n < 0 ? '−' : '+'}${Math.abs(n)}</button>`).join('')}</div>
       <div class="typed"><input data-k="amount" id="amount" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="Amount" aria-label="Amount of hit points"><button type="button" data-do="hurt" data-k="hurt">Hurt</button><button type="button" data-do="heal" data-k="heal">Heal</button></div></div>`;
     const wait = s.phase === 'battle' && s.turn !== t.id;
-    const acts = hero || t.down || !k ? '' : `<h3>Actions${wait ? '<small>Not its turn</small>' : s.dm.acted ? '<small>Already acted this turn</small>' : ''}</h3><div class="grid">${k.actions.map((a) => `<button type="button" class="action" data-do="use" data-key="${a.key}" data-k="u-${a.key}">${esc(a.name)}<small>${a.hit != null ? `+${a.hit} to hit, ` : ''}${a.dmg ? esc(a.dmg) + ', ' : ''}${a.type === 'self' ? 'Bonus action' : a.range * S.FEET + ' ft'}${a.uses ? `, ${a.uses} uses` : ''}</small></button>`).join('')}</div>`;
+    const acts = hero || t.down || !k ? '' : `<h3>Actions<small>${wait ? 'Not its turn' : [s.dm.acted ? 'Already acted' : '', s.phase === 'battle' && s.dm.left != null ? `${s.dm.left} square${s.dm.left === 1 ? '' : 's'} left to walk` : ''].filter(Boolean).join(', ')}</small></h3><div class="grid">${k.actions.map((a) => `<button type="button" class="action" data-do="use" data-key="${a.key}" data-k="u-${a.key}">${esc(a.name)}<small>${a.hit != null ? `+${a.hit} to hit, ` : ''}${a.dmg ? esc(a.dmg) + ', ' : ''}${a.type === 'self' ? ((t.tags || []).includes('free') ? 'Done: nobody can strike it' : 'Bonus action') : a.range * S.FEET + ' ft'}${a.uses ? `, ${a.uses} uses` : ''}</small></button>`).join('')}</div>`;
     const need = s.phase === 'battle' && s.need.includes(t.id) ? `<button type="button" class="wide" data-do="init" data-id="${esc(t.id)}" data-k="init">Roll for the turn order</button>` : '';
-    put(el, `<div class="card">${head}${need}${hp}${acts}<h3>Token</h3><div class="grid"><button type="button" data-do="move" data-k="move">Move</button><button type="button" data-do="place" data-k="place">Place anywhere</button>${hero ? '' : `<button type="button" data-do="hide" data-k="hide">${t.hidden ? 'Show to players' : 'Hide from players'}</button>`}<button type="button" class="danger" data-do="${hero ? 'kick' : 'remove'}" data-k="remove">${hero ? 'Remove player' : 'Remove'}</button></div></div>`);
+    put(el, `<div class="card">${head}${need}${hp}${acts}<div class="grid tools"><button type="button" data-do="move" data-k="move">Move</button><button type="button" data-do="place" data-k="place">Place anywhere</button>${hero ? '' : `<button type="button" data-do="hide" data-k="hide">${t.hidden ? 'Show' : 'Hide'}</button>`}<button type="button" class="danger" data-do="${hero ? 'kick' : 'remove'}" data-k="remove">${hero ? 'Remove player' : 'Remove'}</button></div></div>`);
   }
   // `yes` does nothing in the first moment, so a double tap on Remove is not an answer.
   const question = (title, text, yes) => `<div class="ask" role="alertdialog" aria-label="${esc(title)}"><h3>${esc(title)}</h3><p>${esc(text)}</p><div class="grid"><button type="button" class="danger full" data-do="yes" data-k="yes">${esc(yes)}</button><button type="button" data-do="no" data-k="no">Keep</button></div></div>`;
@@ -134,7 +134,7 @@
       return `<li class="${now ? 'now' : ''}${t.down ? ' down' : ''}${t.hidden ? ' hid' : ''}${need ? ' need' : ''}"><button type="button" class="row" data-do="pick" data-id="${esc(t.id)}" data-k="o-${esc(t.id)}" aria-pressed="${sel === t.id}">${face(t)}<span class="n"><b>${esc(t.name)}</b>${st ? `<small>${esc(st)}</small>` : ''}</span><span class="h">${t.hp}<small>/${t.max}</small></span>${battle ? `<span class="r" title="Turn order roll">${rank.has(t.id) ? rank.get(t.id) : '–'}</span>` : ''}</button>${need ? `<button type="button" data-do="init" data-id="${esc(t.id)}" data-k="i-${esc(t.id)}" aria-label="Roll for ${esc(t.name)}">Roll</button>` : ''}</li>`;
     };
     const quit = ask && ask.what === 'peace';
-    const was = el.scrollTop; const changed = put(el, `<div class="head"><h3>${battle ? (!s.round ? 'Rolling for turns' : `Round ${s.round}`) : 'On the map'}</h3>${battle ? '<button type="button" data-do="peace" data-k="peace">End battle</button>' : ''}</div>${quit ? question('End the battle?', 'Everybody can walk freely again. You can undo this.', 'End battle') : ''}
+    const was = el.scrollTop; const changed = put(el, `<div class="head"><h3>${battle ? (!s.round ? 'Rolling for turns' : `Round ${s.round}`) : 'On the map'}</h3>${battle ? '<button type="button" data-do="peace" data-k="peace">End battle</button>' : ''}</div>${quit ? `<div class="ask" role="alertdialog" aria-label="How does it end?"><h3>How does it end?</h3><p>The TV tells everybody. You can undo this.</p><div class="grid"><button type="button" data-do="end" data-why="won" data-k="e1">The heroes win</button><button type="button" data-do="end" data-why="flee" data-k="e2">The enemies flee<small>They leave the map</small></button><button type="button" data-do="end" data-k="e3">Just stop</button><button type="button" data-do="no" data-k="no">Keep fighting</button></div></div>` : ''}
       ${none ? `<div class="empty"><b>No players yet</b><p>They scan the code, or type ${esc(me.code)}.</p><button type="button" class="gold" data-do="invite" data-k="inv">Show the code</button></div>` : ''}<ul>${list.map(row).join('')}</ul>`);
     if (changed) { el.scrollTop = was; const now = el.querySelector('.now'); if (now && el._turn !== s.turn) now.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } el._turn = s.turn;
   }
@@ -152,11 +152,13 @@
     put(el, `<span role="status">${esc(text)}</span><button type="button" data-do="cancel" data-k="mode">${mode.k === 'spawn' ? 'Done' : 'Cancel'} ${kbd('Esc')}</button>`);
   }
   let marked = '';
+  let walked = 'null';
   function marks() {
     if (!board) return;
     const r = pending()[0], t = token(sel); let ids = null;
     if (mode && mode.k === 'target') { const a = actionOf(t, mode.key); ids = targets(t, a).filter((x) => dist(t, x) <= a.range).map((x) => x.id); } else if (t) ids = [t.id]; else if (r) ids = [r.by, r.target].filter((id) => token(id));
     const k = JSON.stringify(ids); if (k !== marked) { marked = k; board.mark(ids); }
+    const foe = token(s.turn), walk = !mode && !r && s.dm && s.dm.reach && foe && foe.side === 'monster' && (!sel || sel === s.turn) ? s.dm.reach : null, w = JSON.stringify(walk); if (w !== walked) { walked = w; board.reach(walk); } // where the monster whose turn it is can still go
   }
 
   // ---- the log ----
@@ -171,7 +173,7 @@
     if (ev.e === 'roll') {
       const r = ev.ROLL || (ev.roll && typeof ev.roll === 'object' ? ev.roll : ev), what = esc(r.label || '');
       if (r.by === 'dm') { if (myRoll === 'wait') { myRoll = { ...r, secret: mySecret }; play('dice'); if (view === 'dice') paintDice(); } say(`<b>You</b> rolled ${what}: <b>${esc(r.total)}</b>${mySecret ? ' (secret)' : ''}`); mySecret = false; }
-      else say(`<b>${esc(token(r.by) ? nameOf(r.by) : r.name || 'Somebody')}</b> ${r.target ? `rolls on ${n(r.target)}, ` : 'rolled '}${what}${r.total != null ? `: <b>${esc(r.total)}</b>` : ''}${r.crit ? ', a critical hit: dice doubled' : ''}${r.dis ? ', lower of two dice' : ''}`);
+      else say(`${r.again ? `<b>You</b> ${r.again === 'plain' ? 'took that back' : `gave ${r.again === 'adv' ? 'advantage' : 'disadvantage'}`}: ` : ''}<b>${esc(token(r.by) ? nameOf(r.by) : r.name || 'Somebody')}</b> ${r.target ? `rolls on ${n(r.target)}, ` : 'rolled '}${what}${r.total != null ? `: <b>${esc(r.total)}</b>` : ''}${r.crit ? ', a critical hit: dice doubled' : ''}${r.dice && r.dice.length > 1 && (r.adv || r.dis) ? ` (dice ${r.dice.join(' and ')}, ${r.adv ? 'the higher' : 'the lower'})` : ''}`);
       if (r.target && r.by !== 'dm') play('soon');
     } else if (ev.e === 'hit') say(ev.by ? `${n(ev.by)} hit ${n(ev.target)} for <b>${esc(ev.dmg)}</b>` : `${n(ev.target)} lost <b>${esc(ev.dmg)}</b> HP`);
     else if (ev.e === 'miss') say(ev.by ? `${n(ev.by)} missed ${n(ev.target)}` : `${n(ev.target)} was missed`);
@@ -179,9 +181,10 @@
     else if (ev.e === 'down') say(`${n(ev.id)} is down`);
     else if (ev.e === 'turn') say(`Round ${esc(ev.round)}: ${n(ev.id)}'s turn`);
     else if (ev.e === 'shield') say(`${n(ev.id)} casts Shield: armor +5`);
+    else if (ev.e === 'self') say(`${n(ev.id)}: ${esc(ev.name)}`);
     else if (ev.e === 'hold') say(`${n(ev.id)} holds, and acts at the bottom of the list`);
-    else if (ev.e === 'init') say(`${n(ev.id)} rolled <b>${esc(ev.roll)}</b> for the turn order`);
-    else if (ev.e === 'battle') say('The battle starts'); else if (ev.e === 'peace') say('The battle is over');
+    else if (ev.e === 'init') say(`<b>${esc(token(ev.id) ? nameOf(ev.id) : ev.name || 'Somebody')}</b> rolled <b>${esc(ev.roll)}</b> for the turn order`);
+    else if (ev.e === 'battle') say('The battle starts'); else if (ev.e === 'peace') say(ev.why === 'flee' ? 'The enemies ran away. The battle is over' : ev.why === 'won' ? 'The heroes won the battle' : 'The battle is over');
     else if (ev.e === 'door') say(ev.open ? 'A door opened' : 'A door closed'); else if (ev.e === 'undo') say('You took back the last step');
     else if (ev.e === 'gone' || ev.e === 'spawn') coming.push({ id: ev.id, name: nameOf(ev.id), was: !!token(ev.id) }); // the next state tells what it was: hiding and showing look the same here
   }
@@ -247,7 +250,7 @@
   let mapAt = 0;
   function onTap(x, y, id) {
     if (!s || !line) return;
-    if (Date.now() - mapAt < 350) return; mapAt = Date.now(); // the second half of a double tap
+    if (Date.now() - mapAt < 350 || Date.now() - rollAt < 600) return; mapAt = Date.now(); // the second half of a double tap
     if (mode) {
       if (mode.k === 'target') { const t = token(id), a = actionOf(token(mode.id), mode.key); if (t && targets(token(mode.id), a).some((q) => q.id === t.id)) attack(id); else toast('Tap one of the marked targets'); return; }
       if (mode.k === 'spawn') act({ a: 'spawn', kind: mode.kind, x, y }); else use({ a: 'move', id: mode.id, x, y, free: !!mode.free });
@@ -320,7 +323,7 @@
     target(b) { attack(b.dataset.id); },
     move() { mode = { k: 'move', id: sel, free: false }; }, place() { mode = { k: 'move', id: sel, free: true }; },
     hide() { const t = token(sel); if (t) act({ a: 'hide', id: t.id, on: !t.hidden }); }, init(b) { act({ a: 'init', id: b.dataset.id }); },
-    remove() { setAsk('remove', sel); }, kick() { setAsk('kick', sel); }, kickhere(b) { setAsk('kick', b.dataset.id); }, peace() { sel = null; setAsk('peace'); $('#order').scrollTop = 0; }, leave() { setAsk('leave'); },
+    end(b) { if (Date.now() - askAt < 500) return; ask = null; act({ a: 'peace', why: b.dataset.why || null }); }, remove() { setAsk('remove', sel); }, kick() { setAsk('kick', sel); }, kickhere(b) { setAsk('kick', b.dataset.id); }, peace() { sel = null; setAsk('peace'); $('#order').scrollTop = 0; }, leave() { setAsk('leave'); },
     no() { ask = null; },
     yes() {
       if (!ask || !line || Date.now() - askAt < GAP) return; const q = ask; ask = null;
@@ -338,7 +341,7 @@
   const enterOnce = () => { if (Date.now() - enterAt < 1500) return false; enterAt = Date.now(); return true; };
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-do]'); if (!b || b.disabled || !DO[b.dataset.do]) return;
-    if (Date.now() - tapAt < 350) return; if (!AGAIN.has(b.dataset.do)) tapAt = Date.now();
+    if (Date.now() - tapAt < 350 || (e.isTrusted && Date.now() - rollAt < 600)) return; if (!AGAIN.has(b.dataset.do)) tapAt = Date.now();
     try { if (lib('SOUND')) SOUND.unlock(); } catch { /* sound is extra */ }
     if (!line && !OFFLINE.has(b.dataset.do)) { toast('No connection yet'); return; }
     if (ENTER.has(b.dataset.do) && !enterOnce()) return;

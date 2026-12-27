@@ -101,3 +101,5 @@ h1, h2, .num { font-family: Georgia, serif; font-weight: 700; } h2 { font-size: 
 .trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; } .trio .btn { padding: 4px 6px; min-height: 44px; } .trio .off { opacity: .6; border-style: dashed; }
 .risk { display: block; font-size: 13px; font-weight: 700; color: #6b1010; } .hurts { display: block; color: #ffb3a6; font-weight: 600; }
 .ouch { color: #ff8a75; font-weight: 700; }
+.nice { color: #8ff0ae; font-weight: 700; } p.hurts { margin: 0 0 4px; }
+#center { position: absolute; right: 8px; bottom: 8px; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--line); background: rgba(23,25,31,.85); color: inherit; }

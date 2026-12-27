@@ -146,3 +146,145 @@ At 2 HP, I chose to heal Bram (4/12), and my planned heal survived both our move
 - **The DM** gets Advantage and Disadvantage buttons, and the attack card has a fixed place.
 - **Typing the game code again** brings back your own hero.
 - **Fixed:** the X of a dead goblin over a living hero, the big "0" for Magic Missile, and "is gone" on the TV for monsters that only went out of sight.
+
+## Round 1
+
+### Dungeon master
+
+**Round 1, DM.** I ran three rounds with Bram and Oswin. Two goblins died, two were left on 1 HP, and Bram's lowest was 8/12.
+
+**Bugs**
+1. The log says "Somebody rolled 20 for the turn order" when I added Goblin 6 mid-battle.
+2. Slip away gives no feedback: the button looks unchanged and the log says nothing.
+3. As I tapped "Show to players", Oswin's attack card replaced the panel. My tap selected Skeleton 2 and shifted the map.
+4. Magic Missile "never misses" but still asks Hit/Miss.
+5. After I gave Advantage, the log showed two plain rolls (12, then 23) with no reason.
+
+**What I wanted to do**
+- Could: give Bram advantage because Oswin's frost had slowed the goblin. A miss became a kill.
+- Could: hit and run.
+- Could not: see how far a goblin can still walk.
+- Could not: see both dice.
+
+**Rules**
+- Right: walking away without Slip away gave Bram an opportunity attack (9 damage); with it, none.
+- Right: Oswin's Fire Bolt beside a goblin got disadvantage. Bram's natural 20 doubled the dice.
+- "Already acted this turn" is a note, not a block. Good: the DM decides.
+- Not tested: saves, 0 HP, cover.
+
+**Fun: 8/10.** Bram's critical hit and the advantage kill were real table moments. Points lost: my goblins rarely hit, so nobody was in danger.
+
+**Since last time**
+- Better: opportunity attacks, advantage, End battle's confirmation is fully visible, faster pace.
+- Worse: "Hide from players" and "Remove" are now half cut off in the monster panel.
+
+**Top 3 small changes**
+1. Mark Slip away as used, and log it.
+2. Ignore taps for half a second when an attack card appears.
+3. Shade the squares a monster can reach.
+
+### Bram, the Fighter
+
+**Round 1 (Bram).** I killed two goblins, held the door for Oswin and finished at 12/12.
+
+**Bugs**
+1. I planned Greatsword, then added Second Wind: it silently replaced the attack. "Do it" offered only Second Wind.
+2. My phone never mentioned Goblin 6's opportunity attack on me; only the TV did (12, "The DM decides").
+3. "Disengaged" still showed after my turn ended, into round 4.
+4. "Goblin 3 hit you for 4" vanished while I had a plan.
+5. My phone said 12, "Looks like a miss", then "Hit! 9 damage". The TV showed a new roll (23), unexplained.
+6. Second Wind still glows as plannable at full HP.
+
+**Wanted to do**
+- Attack, heal, walk: yes, great.
+- Leave with and without Disengage: both worked. The warning "Goblin 6 may strike as you leave" is perfect.
+- My own opportunity attack: the TV showed 21 on Goblin 6. I saw no prompt or result on my phone, but may have missed one between checks.
+- Shove, Help, Ready: no buttons.
+
+**Rules**
+Right: bonus-action Second Wind, Disengage costing an action, opportunity attacks, crit (17 damage). Missing: weapon mastery on my cards. Not tested: Dash, Dodge, 0 HP.
+
+**Fun: 8/10.** The crit that dropped a goblin in one swing, then a real choice between striking and retreating. Lost points: about 90 seconds waiting for the first goblin, and "The fight is over" with Goblin 4 still standing two squares away.
+
+**Better:** the map shows enemies when the door opens; Hold asks "Act last instead?". **Worse:** nothing.
+
+**Top 3**
+1. Let a plan hold walk + action + bonus action.
+2. Show opportunity attacks, by and against me, on my phone with the result.
+3. When the DM ends a fight, say why: "The goblins flee".
+
+### Oswin, the Wizard
+
+**Round 1, Oswin.** Three rounds, 8/8 HP. The DM stopped with Goblin 4 alive.
+
+**Bugs**
+1. Goblin 4 stood on black, unexplored floor, 5 squares away. My spells had no line to it, yet phone and TV drew it, even after Bram retreated beside me.
+2. The phone map jumps when a monster appears or a turn starts. Two taps hit wrong squares: one planned a 5-square walk, one said "You can't walk there". My screenshot delay made this worse.
+3. Ray of Frost hit for 4, but nothing showed the goblin was slowed.
+
+**Wanted to do**
+- Could: walk 1 and cast Ray of Frost with one tap; shoot beside a goblin; retreat.
+- Could not: Shield, Mage Armor, choose spells.
+- Not used: Dodge, Dash, Disengage, Burning Hands.
+
+**Rules**
+- Right: disadvantage beside an enemy, with the reason. But it appears only after the roll; the card still said "d20+5". Only one die is shown.
+- Right: "Goblin 6 may strike as you leave". It didn't. It had already struck Bram, so its reaction was probably spent, but nothing said so.
+- Wrong: one use per spell instead of shared slots; no half cover when shooting past Bram.
+- Ray of Frost says "10 feet"; everything else says squares.
+
+**Fun: 7/10** (was 6). Goblin 6 landing on my planned square forced a real decision. I still waited 2.5 minutes for my first turn.
+
+**Better:** walk-then-cast, useful Ray of Frost, Magic Missile showing 9 instead of 0.
+**Worse:** more buttons leave less map on my turn.
+
+**Top 3 small changes**
+1. Keep the map still while I'm planning; add a "centre" button.
+2. Show "disadvantage" on the target button before I tap, then both dice.
+3. Put a "Slowed" badge on the goblin and in the hit message.
+
+### TV watcher
+
+**Round 1, TV watcher. I watched from the join screen to "The battle is over" (round 4).**
+
+**Bugs**
+1. The result can stay hidden. Goblin 6's opportunity attack on Bram, Oswin's Fire Bolt and Bram's opportunity attack all stopped at "The DM decides". I never saw hit or miss. Goblin 6 simply returned "Badly hurt".
+2. Bram's 21 stayed up about 30 seconds, into the next turn, covering the map.
+3. "Opportunity attack: Greatsword o…" cuts off the target.
+4. A goblin hitting Bram shows a cheerful green "Hit! 4 damage".
+5. Goblin 3's name was cut at the map edge; beside Bram it became "Gob…".
+6. Fog looks odd: Goblin 4 stood on a black, unexplored square and stayed visible after both heroes went back behind the wall.
+
+**Understood**
+Whose turn, who is next, HP and dice: large and clear. Fire Bolt said "disadvantage", but not why.
+
+**Missed**
+- Ray of Frost hit, but nothing showed the goblin was slowed.
+- Bram rolled 12, then 23 in the same turn. Extra attack or reroll?
+- "Bram heals 4": how?
+- The battle ended with Goblin 4 badly hurt and Goblin 6 out of sight. Did they flee?
+
+I saw one QR code, not two. I noticed no hidden goblin given away.
+
+**True to D&D?**
+Mostly: initiative, natural 1, critical, opportunity attacks and automatic Magic Missile feel right.
+
+**Fun: 7/10**
+Bram's natural 20 for 17 was a couch-cheer moment. But his first turn left the picture unchanged for about 85 seconds, and the ending fell flat.
+
+**Top 3 changes**
+1. Always finish the card: "Hit, 7" or "Miss", then remove it.
+2. Say why: "Slowed", "Disadvantage: enemy close", "Second Wind".
+3. End with a short card: who won, who fell, who fled.
+
+### Improvements made
+
+- **Plans hold three parts:** a walk, an action and a bonus action, done with one button.
+- **Every roll gets its ending on the TV:** hit, miss, half damage or slowed. Results used to get lost when two attacks came together.
+- **Two dice are shown as two dice,** with the reason: "Rolled 7 and 4, keeps 7. Disadvantage: an enemy is too close".
+- **Signs on the map** for slowed, glowing, dodging and Shield. The phone shows advantage or disadvantage before you tap a target.
+- **A fight ends with a story:** the DM picks "The heroes win" or "The enemies flee", and the TV lists who fell, fled and still stands.
+- **The DM sees** how far a monster can still walk, and Slip away and Dash appear in the log. Taps are ignored for a moment when an attack card arrives. Magic Missile has one button.
+- **The phone** tells you about free strikes by you and against you, keeps the map still while enemies are already in view, and has a button to find your hero.
+- **Spells:** two shared slots, Burning Hands as a real cone, Shield as a question on the phone, Healing Word and a glow from Guiding Bolt.
+- **Fixed:** Disengage now ends with the turn, and names in a crowd keep their number.

@@ -50,3 +50,5 @@ aside { display: flex; flex-direction: column; min-height: 0; min-width: 0; } as
 /* a tablet held upright can watch too */
 @media (orientation: portrait) { .two { grid-template-columns: minmax(0, 1fr); justify-items: center; } .two .master { border: 0; padding: 0; }  :root { --u: min(1.6vw, 1vh); } .game { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) calc(50 * var(--u)); } .join { flex-direction: column; } .scan { margin: 0 0 2vh; } .how { text-align: center; } .code { justify-content: center; } .heroes { flex-wrap: wrap; } .hero { width: 30%; margin-bottom: 1vh; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.dice .what { white-space: normal; overflow: visible; max-width: calc(52 * var(--u)); } .dice .sum { max-width: calc(60 * var(--u)); } .dice.bad .end { color: #ff8a75; } .feed { max-width: 96%; }
+.dice .sum { white-space: normal; } aside h2 { gap: calc(1 * var(--u)); font-size: calc(2.9 * var(--u)); }

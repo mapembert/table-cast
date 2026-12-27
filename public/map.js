@@ -266,6 +266,14 @@
       const a = z * 0.04, b = z * 0.96, n = z * 0.26; g.lineCap = 'round'; g.lineJoin = 'round'; for (const [w, c] of [[0.15, 'rgba(10,11,15,.9)'], [0.08, GOLD]]) { g.lineWidth = z * w; g.strokeStyle = c; g.beginPath(); for (const [x, y, dx, dy] of [[a, a, n, n], [b, a, -n, n], [b, b, -n, -n], [a, b, n, -n]]) { g.moveTo(o.x + x + dx, o.y + y); g.lineTo(o.x + x, o.y + y); g.lineTo(o.x + x, o.y + y + dy); } g.stroke(); }
     }
     // Name, wounds, "Down" and the arrow above whose turn it is.
+    const BADGE = { slow: '#8fdcff', glow: '#ffe07a', dodge: '#c9ccd6', shield: '#a9b8ff' };
+    function sign(k, x, y, r) { // drawn, not letters: no font has them all
+      g.beginPath(); g.lineWidth = r * 0.34; g.lineCap = g.lineJoin = 'round';
+      if (k === 'slow' || k === 'glow') for (let i = 0; i < (k === 'slow' ? 3 : 4); i++) { const a = i * Math.PI / (k === 'slow' ? 3 : 4) + Math.PI / 2; g.moveTo(x - Math.cos(a) * r, y - Math.sin(a) * r); g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+      else if (k === 'dodge') { g.moveTo(x - r, y); g.lineTo(x + r, y); g.moveTo(x - r * 0.4, y - r * 0.6); g.lineTo(x - r, y); g.lineTo(x - r * 0.4, y + r * 0.6); g.moveTo(x + r * 0.4, y - r * 0.6); g.lineTo(x + r, y); g.lineTo(x + r * 0.4, y + r * 0.6); }
+      else { g.moveTo(x - r * 0.8, y - r * 0.8); g.lineTo(x + r * 0.8, y - r * 0.8); g.lineTo(x + r * 0.7, y + r * 0.2); g.lineTo(x, y + r); g.lineTo(x - r * 0.7, y + r * 0.2); g.closePath(); }
+      g.stroke();
+    }
     function tag(o, z, t, list) {
       const d = o.d, hero = d.side === 'hero', on = active(o); g.globalAlpha = fade(o, t);
       if (d.down && !(!hero && list.some((q) => q !== o && !q.d.down && Math.abs(q.sx - o.sx) < 0.6 && Math.abs(q.sy - o.sy) < 0.6))) { const s = z * 0.13, cx = o.x + z / 2, cy = o.y + z * 0.42; for (const [w, c] of [[0.13, 'rgba(10,11,15,.9)'], [0.065, hero ? '#ff9c8c' : '#c9ccd6']]) { g.lineCap = 'round'; g.lineWidth = z * w; g.strokeStyle = c; g.beginPath(); g.moveTo(cx - s, cy - s); g.lineTo(cx + s, cy + s); g.moveTo(cx + s, cy - s); g.lineTo(cx - s, cy + s); g.stroke(); } }
@@ -273,14 +281,16 @@
       const px = Math.max(z * (tv ? 0.31 : 0.25), Math.min(tv ? H / 33 : 11 * dpr, z * 0.42)), tight = list.some((q) => q !== o && !(q.d.down && q.d.side !== 'hero') && Math.abs(q.sy - o.sy) < 0.6 && Math.abs(q.sx - o.sx) < 1.7), room = z * (tight ? 1.12 : 2.1);
       if (z >= 20 * dpr || on) {
         g.font = `700 ${px}px ${FONT}`; let name = d.down ? 'Down' : d.hidden ? `${d.name} (hidden)` : String(d.name || ''); const pad = px * 0.36;
-        if (g.measureText(name).width + pad * 2 > room) { const a = [...name]; while (a.length > 1 && g.measureText(a.join('') + '…').width + pad * 2 > room) a.pop(); name = a.join('') + '…'; }
-        const w = g.measureText(name).width + pad * 2, h = px * 1.32, x = o.x + z / 2 - w / 2, y = o.y + z * 1.02 - h * 0.5; round(g, x, y, w, h, hero ? h / 2 : h * 0.18); g.fillStyle = on ? '#fff' : d.down ? '#7a2015' : 'rgba(13,14,19,.9)'; g.fill(); g.lineWidth = Math.max(1.5, px * 0.11); g.strokeStyle = hero ? hexOf(d.color) : '#e0533d'; g.stroke();
-        g.fillStyle = on ? '#14161c' : hero ? '#fff' : '#ffd9d2'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, o.x + z / 2, y + h * 0.53);
+        if (g.measureText(name).width + pad * 2 > room) { const num = /^(.*\S) (\d+)$/.exec(name), end = num ? ' ' + num[2] : '…', a = [...(num ? num[1] : name)]; while (a.length > 1 && g.measureText(a.join('') + end).width + pad * 2 > room) a.pop(); name = a.join('') + end; } // the number stays: Gob 3
+        const w = g.measureText(name).width + pad * 2, h = px * 1.32, x = clamp(o.x + z / 2 - w / 2, 2, Math.max(2, W - w - 2)), y = o.y + z * 1.02 - h * 0.5; round(g, x, y, w, h, hero ? h / 2 : h * 0.18); g.fillStyle = on ? '#fff' : d.down ? '#7a2015' : 'rgba(13,14,19,.9)'; g.fill(); g.lineWidth = Math.max(1.5, px * 0.11); g.strokeStyle = hero ? hexOf(d.color) : '#e0533d'; g.stroke();
+        g.fillStyle = on ? '#14161c' : hero ? '#fff' : '#ffd9d2'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, x + w / 2, y + h * 0.53);
       }
       if (d.hurt > 0 && !d.down) { // heroes: the real part that is left. monsters: thirds, that is all a player may know
         const left = hero && d.max ? clamp(d.hp / d.max, 0, 1) : dm && d.max ? clamp(d.hp / d.max, 0, 1) : 1 - d.hurt / 3, w = z * 0.76, h = Math.max(5, z * 0.13), x = o.x + z * 0.12, y = o.y + h * 0.35, c = left > 0.5 ? '#58d68d' : left > 0.26 ? '#ffc24a' : '#ff6e5c';
         round(g, x, y, w, h, h / 2); g.fillStyle = 'rgba(10,11,15,.95)'; g.fill(); const i = h * 0.2; round(g, x + i, y + i, Math.max(h * 0.6, (w - 2 * i) * left), h - 2 * i, h / 2); g.fillStyle = c; g.fill(); if (!hero) { g.fillStyle = 'rgba(10,11,15,.95)'; for (const q of [1 / 3, 2 / 3]) g.fillRect(x + w * q - i / 2, y, i, h); }
       }
+      const tags = (d.tags || []).filter((k) => BADGE[k]); // small round signs on the right: slowed, glowing, dodging, Shield
+      if (!d.down) tags.forEach((k, i) => { const r = Math.max(z * 0.15, 7 * dpr), cx = o.x + z - r * 0.9, cy = o.y + z * 0.3 + i * r * 2.1; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fillStyle = 'rgba(13,14,19,.92)'; g.fill(); g.lineWidth = Math.max(1.5, r * 0.2); g.strokeStyle = BADGE[k]; g.stroke(); sign(k, cx, cy, r * 0.62); });
       if (on) { const p = (t - turnAt) / PULSE, hop = turnAt && p < 1 ? Math.abs(Math.sin(p * Math.PI * 3)) * z * 0.16 * (1 - p) : 0, cx = o.x + z / 2, y = o.y - z * 0.16 - hop; g.beginPath(); g.moveTo(cx - z * 0.22, y - z * 0.26); g.lineTo(cx + z * 0.22, y - z * 0.26); g.lineTo(cx, y); g.closePath(); g.lineJoin = 'round'; g.lineWidth = z * 0.12; g.strokeStyle = '#14161c'; g.stroke(); g.fillStyle = GOLD; g.fill(); }
       g.globalAlpha = 1;
     }
@@ -328,7 +338,7 @@
       state, event, zoom,
       reach(c) { reach = c && c.length ? c : null; draw(); }, path(c) { path = c && c.length ? c : null; draw(); }, mark(ids) { marks = ids && ids.length ? new Set(ids) : null; draw(); },
       focus(id) { follow = id == null ? null : id; grabbed = false; if (!placed) return; if (tv) auto(); else { if (id != null) center(id); follow = null; } },
-      frame(ids) { const l = ids.map((k) => toks.get(k)).filter(Boolean); if (!l.length || !placed || tv) return; const xs = l.map((t) => t.fx), ys = l.map((t) => t.fy), a = Math.min(...xs), b = Math.max(...xs) + 1, c = Math.min(...ys), d = Math.max(...ys) + 1; look({ x: (a + b) / 2, y: (c + d) / 2, z: Math.floor(Math.min(aim().z, W / (b - a + 1.6), H / (d - c + 1.6))) }, 450); },
+      frame(ids) { const l = ids.map((k) => toks.get(k)).filter(Boolean); if (!l.length || !placed || tv) return; const xs = l.map((t) => t.fx), ys = l.map((t) => t.fy), a = Math.min(...xs), b = Math.max(...xs) + 1, c = Math.min(...ys), d = Math.max(...ys) + 1, v = aim(), w2 = W / v.z / 2, h2 = H / v.z / 2; if (a >= v.x - w2 && b <= v.x + w2 && c >= v.y - h2 && d <= v.y + h2) return false; look({ x: (a + b) / 2, y: (c + d) / 2, z: Math.floor(Math.min(aim().z, W / (b - a + 1.6), H / (d - c + 1.6))) }, 450); return true; },
       fit() { size(); follow = null; if (!placed) return; if (tv) auto(); else look({ x: map.w / 2, y: map.h / 2, z: whole() }, 300); },
       where(id) { const t = toks.get(id), c = aim(); return t && placed ? [((t.fx + 0.5 - c.x) * c.z + W / 2) / W, ((t.fy + 0.5 - c.y) * c.z + H / 2) / H] : null; },
       destroy() { dead = true; if (raf) cancelAnimationFrame(raf); clearTimeout(zoomT); clearTimeout(beat); if (ro) ro.disconnect(); removeEventListener('resize', size); for (const [n, f] of events) canvas.removeEventListener(n, f); canvas.removeEventListener('wheel', wheel); toks.clear(); sprites.clear(); if (still) still.c.width = still.c.height = 0; still = null; },

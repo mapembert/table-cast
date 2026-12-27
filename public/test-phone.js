@@ -43,8 +43,8 @@
         case 'move': return walkTo(m.x, m.y);
         case 'door': { const k = m.x + ',' + m.y; s.doors[k] = !s.doors[k]; return void ev({ e: 'door', x: m.x, y: m.y, open: s.doors[k] }); }
         case 'use': return use(m.key, m.target);
-        case 'queue': s.me.queue = m.move || m.use ? { move: m.move, use: m.use } : null; return undefined;
-        case 'go': { const q = s.me.queue; s.me.queue = null; return (q.move && walkTo(...q.move)) || (q.use && use(q.use.key, q.use.target)) || undefined; }
+        case 'queue': s.me.queue = m.move || m.use || m.bonus ? { move: m.move, use: m.use, bonus: m.bonus } : null; return undefined;
+        case 'go': { const q = s.me.queue; s.me.queue = null; return (q.move && walkTo(...q.move)) || (q.use && use(q.use.key, q.use.target)) || (q.bonus && use(q.bonus.key, q.bonus.target)) || undefined; }
         case 'hold': { const i = s.order.findIndex((o) => o.id === 'h1'), next = s.next, [o] = s.order.splice(i, 1); s.order.push({ ...o, late: true, held: true }); s.me.held = { left: s.me.moveLeft, acted: s.me.acted, bonus: s.me.bonus }; ev({ e: 'hold', id: 'h1' }); playing = true; return void turn(next); }
         case 'end': playing = true; return void turn(s.next);
         case 'roll': return void (m.stat ? check(S.ABILITIES[m.stat], S.MOD(cls.abilities[m.stat])) : check(m.skill, S.MOD(cls.abilities[S.SKILLS[m.skill]]) + (cls.skills.includes(m.skill) ? S.PROF : 0)));

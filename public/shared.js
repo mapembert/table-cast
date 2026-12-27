@@ -53,7 +53,7 @@
         bag: bag({ 'Quarterstaff (focus)': 1, Dagger: 2, Robe: 1, Spellbook: 1, "Scholar's pack": 1, 'Gold piece': 5 }),
         actions: [
           act('firebolt', 'Fire Bolt', 'spell', 24, { hit: 5, dmg: '1d10', dmgType: 'fire', fx: 'fire', text: 'Hurl a streak of fire up to 120 feet.' }),
-          act('frost', 'Ray of Frost', 'spell', 12, { hit: 5, dmg: '1d8', dmgType: 'cold', slow: 2, fx: 'frost', text: 'A freezing beam, up to 60 feet. A hit slows the target by 10 feet until your next turn.' }),
+          act('frost', 'Ray of Frost', 'spell', 12, { hit: 5, dmg: '1d8', dmgType: 'cold', slow: 2, fx: 'frost', text: 'A freezing beam, up to 60 feet. A hit slows the target by 2 squares until your next turn.' }),
           act('missile', 'Magic Missile', 'spell', 24, { dmg: '3d4+3', dmgType: 'force', uses: 2, slot: true, fx: 'magic', text: 'Three darts that never miss, up to 120 feet. Simplified: all three hit one target.' }),
           act('hands', 'Burning Hands', 'spell', 3, { save: { stat: 'dex', dc: 13 }, dmg: '3d6', dmgType: 'fire', uses: 2, slot: true, cone: true, half: true, fx: 'fire', text: 'A cone of flame, 15 feet long, towards the target. Everybody in it burns, friends too! Half damage on a save.' }),
           act('shield', 'Shield', 'self', 0, { uses: 2, slot: true, react: true, fx: 'guard', text: 'When an attack would hit you, your phone asks: a wall of force gives +5 armor until your next turn.' }),
