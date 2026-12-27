@@ -98,7 +98,7 @@ h1, h2, .num { font-family: Georgia, serif; font-weight: 700; } h2 { font-size: 
 #toast { position: fixed; z-index: 7; top: calc(var(--bar) + var(--t) + 8px); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(92vw, 420px); background: var(--ink); color: var(--dark); font-weight: 600; border-radius: 10px; padding: 10px 14px; box-shadow: 0 6px 24px #000a; pointer-events: none; } #card:not([hidden]) ~ #toast { top: calc(var(--bar) + var(--t) + 104px); } #toast:empty { display: none; }
 @media (prefers-reduced-motion: reduce) { #top.flash { animation: none; } .wait { animation-duration: 6s; } }
 
-.trio { display: grid; grid-template-columns: repeat(4, auto); gap: 6px; margin-top: 6px; } .trio .btn { padding: 4px 6px; min-height: 44px; } .trio .off { opacity: .6; border-style: dashed; }
+.trio { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; } .trio .btn { flex: 1 0 auto; padding: 4px 6px; min-height: 44px; } .trio .off { opacity: .6; border-style: dashed; }
 .risk { display: block; font-size: 13px; font-weight: 700; color: #6b1010; } .hurts { display: block; color: #ffb3a6; font-weight: 600; }
 .ouch { color: #ff8a75; font-weight: 700; }
 .nice { color: #8ff0ae; font-weight: 700; } p.hurts { margin: 0 0 4px; }

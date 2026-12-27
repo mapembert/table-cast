@@ -474,7 +474,7 @@ class Game {
     const was = o.hp; o.hp = Math.min(o.max, o.hp + n); if (o.side === 'hero') wake(o);
     this.emit({ e: 'heal', by: by && !by.hidden ? by.id : null, target: o.id, n: o.side === 'hero' ? o.hp - was : n, ...(label ? { label } : {}) }, o);
     if (was > 0 || o.side === 'hero') return;
-    if (this.at(o.x, o.y, o).length || !this.open(o.x, o.y)) { const from = [o.x, o.y]; [o.x, o.y] = this.nearest(o.x, o.y, { not: o }); this.emit({ e: 'move', id: o.id, path: [from, [o.x, o.y]] }, o); } // somebody stands where it fell
+    if (this.at(o.x, o.y, o).length || !this.open(o.x, o.y)) { const from = [o.x, o.y]; [o.x, o.y] = this.nearest(o.x, o.y, { not: o }); this.went(o, [from, [o.x, o.y]]); } // somebody stands where it fell
     if (this.d.phase === 'battle' && !this.d.order.some((x) => x.id === o.id)) this.rollInit(o);
   }
   changeHp(t, by) {
