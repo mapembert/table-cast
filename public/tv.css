@@ -54,3 +54,4 @@ aside { display: flex; flex-direction: column; min-height: 0; min-width: 0; } as
 .dice .sum { white-space: normal; } aside h2 { gap: calc(.8 * var(--u)); font-size: calc(2.5 * var(--u)); white-space: nowrap; }
 .mid > small { display: block; font-size: .72em; line-height: 1.1; color: var(--soft); } .mid > small:empty { display: none; } .unit.on .mid > small { color: #4b3c10; }
 .dice:not(.set) .sum { visibility: hidden; }
+.unit.safe.down > span { background: #2c6b45; }

@@ -10,6 +10,7 @@
 //   type 'help': no damage, on an enemy next to you or on a friend who is dying.
 //   sneak  extra dice once a turn, with advantage or with a friend next to the target, never with disadvantage.
 //   graze  damage even on a miss. sap: a hit gives the target's next attack disadvantage. vex: a hit gives me advantage on my next attack against it.
+//   light  allows the second blade in the same turn. off: needs a light attack first.
 //   uses   times until a rest, or null for no limit. slot: true: a big spell; all of them share the caster's 2 spell slots.
 //   cone   everybody in S.cone() has to save. half: a save still means half the damage. react: only as an answer to an attack on you, +5 armor.
 // `color` everywhere in the messages is a number, 0 to 5: the place in S.COLORS. `dex` of a monster is a score, like `abilities`.
@@ -41,13 +42,14 @@
       },
       rogue: {
         name: 'Rogue', role: 'Quick and sneaky', hp: 10, ac: 14 /* leather 11, Dex 3 */, speed: 6,
-        abilities: abilities(12, 17, 14, 14, 10, 8), skills: ['Acrobatics', 'Investigation', 'Perception', 'Persuasion', 'Sleight of Hand', 'Stealth'],
+        abilities: abilities(12, 17, 14, 14, 10, 8), skills: ['Acrobatics', 'Investigation', 'Perception', 'Persuasion', 'Sleight of Hand', 'Stealth'], expert: ['Sleight of Hand', 'Stealth'],
         bag: bag({ 'Leather armor': 1, Shortsword: 1, Shortbow: 1, Arrow: 20, Dagger: 2, "Thieves' tools": 1, "Burglar's pack": 1, 'Gold piece': 8 }),
         actions: [
-          act('shortsword', 'Shortsword', 'melee', 1, { hit: 5, dmg: '1d6+3', dmgType: 'piercing', sneak: '1d6', fx: 'stab', vex: true, text: 'A quick stab at someone next to you. Vex: a hit gives you advantage on your next attack against it. Sneak Attack: 1d6 more, once a turn, when you have advantage or a friend is next to the target.' }),
+          act('shortsword', 'Shortsword', 'melee', 1, { hit: 5, dmg: '1d6+3', dmgType: 'piercing', sneak: '1d6', fx: 'stab', vex: true, light: true, text: 'A quick stab at someone next to you. Vex: a hit gives you advantage on your next attack against it. Sneak Attack: 1d6 more, once a turn, when you have advantage or a friend is next to the target.' }),
           act('shortbow', 'Shortbow', 'ranged', 16, { hit: 5, dmg: '1d6+3', dmgType: 'piercing', sneak: '1d6', fx: 'arrow', vex: true, text: 'Shoot up to 80 feet. Vex and Sneak Attack work here too. Longer shots and counting arrows are left out.' }),
-          act('dagger', 'Throw dagger', 'ranged', 4, { hit: 5, dmg: '1d4+3', dmgType: 'piercing', uses: 2, sneak: '1d6', fx: 'stab', text: 'Throw it up to 20 feet. Sneak Attack works here too.' }),
-          act('hide', 'Hide', 'self', 0, { fx: 'guard', text: 'Where no enemy can see you: a Stealth check of 15. Then your next attack has advantage, and attacks on you have disadvantage.' }),
+          act('dagger', 'Throw dagger', 'ranged', 4, { hit: 5, dmg: '1d4+3', dmgType: 'piercing', uses: 2, sneak: '1d6', fx: 'stab', light: true, text: 'Throw it up to 20 feet. Sneak Attack works here too.' }),
+          act('second', 'Second blade', 'melee', 1, { hit: 5, dmg: '1d4', dmgType: 'piercing', sneak: '1d6', bonus: true, off: true, fx: 'stab', text: 'A bonus stab with a dagger, after an attack with the shortsword or a dagger. A second chance for Sneak Attack, if the first attack did not use it.' }),
+          act('hide', 'Hide', 'self', 0, { fx: 'guard', text: 'Where no enemy can see you: a Stealth check of 15. Then your next attack has advantage, and attacks on you have disadvantage. Hide before a fight, and you also roll for your turn with advantage.' }),
           ...basics(),
         ],
       },
@@ -99,6 +101,9 @@
     SKILLS: { Acrobatics: 'dex', 'Animal Handling': 'wis', Arcana: 'int', Athletics: 'str', Deception: 'cha', History: 'int', Insight: 'wis', Intimidation: 'cha', Investigation: 'int',
       Medicine: 'wis', Nature: 'int', Perception: 'wis', Performance: 'cha', Persuasion: 'cha', Religion: 'int', 'Sleight of Hand': 'dex', Stealth: 'dex', Survival: 'wis' },
     PROF: 2,
+    // What a hero or monster adds to a skill. Expertise counts the bonus twice.
+    skill: (kind, k) => S.MOD(kind.abilities[S.SKILLS[k]]) + ((kind.skills || []).includes(k) ? S.PROF * ((kind.expert || []).includes(k) ? 2 : 1) : 0),
+    CHEERS: ['You can do it!', 'Behind you!', 'Avenge me!'], // from a hero who is out of the fight
     FX: ['slash', 'stab', 'smash', 'arrow', 'fire', 'frost', 'magic', 'holy', 'heal', 'guard'],
     // Does somebody on square c stand between a and b? That is half cover: +2 armor.
     cover: (a, b, c) => { const ux = b.x - a.x, uy = b.y - a.y, n = Math.hypot(ux, uy), vx = c.x - a.x, vy = c.y - a.y; if (!n) return false; const along = (vx * ux + vy * uy) / n; return along > 0.3 && along < n - 0.3 && Math.abs(vx * uy - vy * ux) / n < 0.45; },

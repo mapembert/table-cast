@@ -123,14 +123,17 @@
       let r = box.children[i]; if (!r) { r = make('unit', '<div class="face"></div><div class="mid"><b></b><small></small><i class="hp"><i></i></i></div><span></span>'); box.append(r); }
       const hero = t.side === 'hero', o = fight && (st.order || []).find((x) => x.id === t.id), left = hero && t.max ? Math.max(0, Math.min(1, t.hp / t.max)) : 1;
       r.className = `unit ${hero ? 'pal' : 'foe'}${t.down ? ' down' : ''}${fight && t.id === st.turn ? ' on' : ''}${fight && t.id === st.next && t.id !== st.turn ? ' next' : ''}${away.has(t.id) ? ' off' : ''}`; r.style.setProperty('--c', hero ? hexOf(t.color) : '#e0533d');
-      face(r.firstChild, t.kind, hero ? t.color : null, t.name); setText($('.mid > b', r), t.name); $('.hp', r).hidden = !hero; setText($('.mid small', r), hero ? '' : [WOUND[t.hurt], (t.tags || []).includes('slow') && 'Slowed'].filter(Boolean).join(', ')); const f = $('.hp i', r); f.style.width = left * 100 + '%'; f.className = left > 0.5 ? '' : left > 0.26 ? 'mid2' : 'low';
+      face(r.firstChild, t.kind, hero ? t.color : null, t.name); setText($('.mid > b', r), t.name); $('.hp', r).hidden = !hero; r.classList.toggle('safe', (t.tags || []).includes('stable')); setText($('.mid small', r), hero ? ((t.tags || []).includes('hid') ? 'Hidden' : '') : [WOUND[t.hurt], (t.tags || []).includes('slow') && 'Slowed'].filter(Boolean).join(', ')); const f = $('.hp i', r); f.style.width = left * 100 + '%'; f.className = left > 0.5 ? '' : left > 0.26 ? 'mid2' : 'low';
       setText(r.lastChild, hero ? (fight && !o && (st.need || []).includes(t.id) ? 'Roll!' : t.down ? ((t.tags || []).includes('dead') ? 'Dead' : (t.tags || []).includes('stable') ? 'Stable' : `Dying ${pips(t)}`.trim()) : t.max ? `${t.hp}/${t.max}` : '') : '');
     });
     setText($('.more', el), more ? `and ${more} more` : ''); setText($('.at', el), code ? `Join: ${plain()}, code ${code}` : '');
   }
   let feedT = 0; // one short line under the map: what just happened
   function feed(text, color, ms = 7000) { const f = view === 'game' && $('.feed', el); if (!f || !text) return; setText(f, text); f.style.setProperty('--c', color || '#c9ccd6'); f.classList.add('up'); if (!calm() && f.animate) f.animate([{ transform: 'translateY(50%)', opacity: 0 }, { transform: 'none', opacity: 1 }], 250); clearTimeout(feedT); feedT = later(() => f.classList.remove('up'), ms); }
-  function splash(text, ms = 1700) { const s = view === 'game' && $('.splash', el); if (!s) return; setText(s, text); s.classList.add('up'); later(() => s.classList.remove('up'), ms); }
+  // Large words, one after the other. A card that has said its say makes room.
+  const words = []; let wordAt = 0;
+  function splash(text, ms = 1700) { words.push([text, ms]); if (now() >= wordAt) nextWord(); }
+  function nextWord() { const s = view === 'game' && $('.splash', el), w = words.shift(); if (!s || !w) { words.length = 0; return; } wordAt = now() + w[1] + 200; if (card && (card.done || !card.r.target)) hide(0); setText(s, w[0]); s.classList.add('up'); later(() => { s.classList.remove('up'); later(nextWord, 200); }, w[1]); }
 
   // ---- the big dice. An attack stays until the DM has decided. The suggestion (ok) is for the DM and is not shown. ----
   let card = null, cards = [];
@@ -152,29 +155,30 @@
   }
   let cardT = 0; function hide(ms) { clearTimeout(cardT); const c = card; cardT = later(() => { if (card !== c) return; c.box.remove(); card = null; if (cards.length) dice(cards.shift()); }, ms); }
   setInterval(() => { if (card && cards.length && !card.done && now() - card.at > (card.r.target ? 6000 : 1700)) { card.box.remove(); card = null; dice(cards.shift()); } }, 200);
-  function result(n, text, good) { if (n == null) return; const q = cards.find((c) => c.n === n); if (q) { q.done = [text, good]; return; } if (!card || card.r.n !== n) return; card.done = true; later(() => { if (!card || card.r.n !== n) return; card.box.classList.add('set', good === 'bad' ? 'bad' : good ? 'yes' : 'no'); setText($('.n b', card.box), [card.r.total, card.r.dmg].find((n) => typeof n === 'number')); setText($('.end', card.box), text); hide(2600); }, 60); }
+  function result(n, text, good) { if (n == null) return; const q = cards.find((c) => c.n === n), r0 = q || (card && card.r.n === n ? card.r : null); if (r0 && r0.crit) text = text.replace(/^Hit!/, 'Critical hit! Double dice:'); if (q) { q.done = [text, good]; return; } if (!card || card.r.n !== n) return; card.done = true; later(() => { if (!card || card.r.n !== n) return; card.box.classList.add('set', good === 'bad' ? 'bad' : good ? 'yes' : 'no'); setText($('.n b', card.box), [card.r.total, card.r.dmg].find((n) => typeof n === 'number')); setText($('.end', card.box), text); hide(2600); }, 60); }
 
   // Events about somebody this TV does not know are about somebody hidden: not a word, not a sound.
   const IMPACT = typeof BOARD !== 'undefined' ? BOARD.IMPACT : 400; let hitAt = 0;
   const EV = {
     move(ev, t) { if (!t || !Array.isArray(ev.path)) return; const n = Math.min(40, ev.path.length - 1), per = typeof BOARD !== 'undefined' ? BOARD.stepTime(Math.max(1, n)) : 170; for (let i = 0; i < n; i++) later(() => { if (sound && awake) snd('step', t.kind); }, i * per + 40); },
     door(ev) { play('door'); const w = tok(ev.by); feed(w ? `${w.name} ${ev.open ? 'opens' : 'shuts'} a door` : ev.open ? 'A door opens' : 'A door shuts', w ? tint(w) : null, 9000); },
-    battle() { play('battle'); splash('Battle!'); feed('Everyone rolls for initiative', '#ffd35c'); },
-    peace(ev) { play('peace'); cards = []; if (card) hide(0); splash(ev.why === 'won' ? 'Victory!' : ev.why === 'lost' ? 'The heroes fall' : ev.why === 'flee' ? 'The enemies flee!' : 'The battle is over', 4500); const up = st ? st.tokens.filter((t) => t.side === 'hero' && !t.down).map((t) => `${t.name} ${t.hp}/${t.max}`) : []; feed([ev.fell && ev.fell.length && `Fallen: ${ev.fell.join(', ')}`, ev.fled && ev.fled.length && `Fled: ${ev.fled.join(', ')}`, up.length && `Standing: ${up.join(', ')}`].filter(Boolean).join('. '), '#ffd35c', 14000); },
+    battle(ev) { play('battle'); splash(ev.surprise ? 'Surprise!' : 'Battle!'); feed(ev.surprise ? 'The enemies are caught off guard' : 'Everyone rolls for initiative', '#ffd35c'); },
+    cheer(ev, t) { if (t) { play('soon'); feed(`${t.name}: “${ev.text}”`, tint(t), 9000); } },
+    peace(ev) { play('peace'); cards = []; if (card) hide(0); splash(ev.why === 'won' ? 'Victory!' : ev.why === 'lost' ? 'The heroes fall' : ev.why === 'flee' ? 'The enemies flee!' : 'The battle is over', 4500); const up = st ? st.tokens.filter((t) => t.side === 'hero' && !t.down).map((t) => `${t.name} ${t.hp}/${t.max}`) : []; feed([ev.fell && ev.fell.length && `Fallen: ${ev.fell.join(', ')}`, ev.out && ev.out.length && `Down, but alive: ${ev.out.join(', ')}`, ev.fled && ev.fled.length && `Fled: ${ev.fled.join(', ')}`, up.length && `Standing: ${up.join(', ')}`].filter(Boolean).join('. '), '#ffd35c', 14000); },
     ask(ev, t) { if (t) feed(`The DM asks ${ev.all ? 'everybody' : t.name}: ${ev.what}`, '#ffd35c', 12000); },
     answer(ev, t) { if (t) later(() => feed(`${t.name}, ${ev.what} ${ev.total}: ${ev.ok ? 'success!' : 'not this time'}`, ev.ok ? '#8ff0ae' : '#c9ccd6', 9000), 1300); },
     settled(ev) { result(ev.n, 'Out of sight', false); },
-    save(ev, t) { if (!t) return; const w = { up: `${t.name} is back up!`, stable: `${t.name} will live`, dead: `${t.name} has died` }[ev.end]; later(() => { feed(w || `${t.name} ${ev.d20 >= 10 ? 'hangs on' : 'is slipping away'}: ${ev.ok} of 3 good, ${ev.bad} of 3 bad`, ev.end === 'dead' || (!w && ev.d20 < 10) ? '#ff8a75' : '#8ff0ae', 9000); if (w) { splash(w, 3000); play(ev.end === 'dead' ? 'down' : 'heal'); } }, ev.d20 ? 1100 : 100); },
+    save(ev, t) { if (!t) return; const w = { up: `${t.name} is back up!`, stable: `${t.name} will live`, dead: `${t.name} has died` }[ev.end]; later(() => { feed(w || `${t.name} ${ev.d20 >= 10 ? 'hangs on' : 'is slipping away'}: ${ev.ok} of 3 good, ${ev.bad} of 3 bad`, ev.end === 'dead' || (!w && ev.d20 < 10) ? '#ff8a75' : '#8ff0ae', 9000); if (w) { splash(w, 3000); play(ev.end === 'dead' ? 'down' : 'heal'); } }, 1700); },
     self(ev, t) { if (t) feed(`${t.name}: ${ev.name}`, tint(t)); },
     turn(ev) { if (tok(ev.id)) play('turn'); },
     init(ev, t) { if (t) { play('dice'); feed(`${t.name} rolls ${ev.roll} for initiative`, tint(t)); } },
-    roll(ev) { const r = ev.ROLL || ev.roll || ev; if (typeof r.by === 'string' && r.by !== 'dm' && !tok(r.by)) return; play('dice'); dice(r); },
+    roll(ev) { const r = ev.ROLL || ev.roll || ev; if (typeof r.by === 'string' && r.by !== 'dm' && !tok(r.by)) return; play('dice'); dice(r); if (/^Hide:/.test(r.label || '')) later(() => feed(r.total >= 15 ? `${r.name} is hidden` : `${r.name} is still in sight`, r.total >= 15 ? '#b79bff' : '#c9ccd6', 9000), 1300); },
     hit(ev) { const a = tok(ev.by), b = tok(ev.target); if (!b) return; blow(ev, 'hit'); const n = Number.isFinite(ev.dmg) ? ` for ${ev.dmg}` : ''; feed((a ? `${a.name} ${ev.graze ? 'grazes' : 'hits'} ${b.name}${n}` : `${b.name} loses ${ev.dmg} HP: the DM's call`) + (ev.slow ? ' and slows it' : ''), tint(a || b)); result(ev.n, ev.graze ? `Miss, but it grazes: ${ev.dmg}` : ev.half ? `Saved: half, ${ev.dmg}` : `Hit! ${ev.dmg} damage${ev.slow ? ', slowed' : ''}`, b.side === 'hero' ? 'bad' : true); },
     miss(ev) { const a = tok(ev.by), b = tok(ev.target); if (!b) return; blow(ev, 'miss'); feed(ev.save ? `${b.name} saves: no damage` : a ? `${a.name} misses ${b.name}` : `${b.name} is missed`, tint(a || b)); result(ev.n, ev.save ? 'Saved!' : 'Miss', ev.save && b.side === 'hero'); },
     heal(ev) { const a = tok(ev.by), b = tok(ev.target); if (!b) return; play('heal'); feed(a && a !== b ? `${a.name} heals ${b.name} for ${ev.n}` : `${b.name} heals ${ev.n}${ev.label ? ` with ${ev.label}` : ''}`, '#8ff0ae'); },
     shield(ev, t) { if (!t) return; play('guard'); feed(ev.ok ? `${t.name} casts Shield: the blow bounces off!` : `${t.name} casts Shield`, tint(t)); },
     hold(ev, t) { if (t) feed(`${t.name} waits, and acts last`, tint(t)); },
-    down(ev, t) { if (!t) return; const ms = Math.max(0, hitAt + IMPACT + 250 - now()); play('down', ms); if (t.side === 'hero') later(() => splash(`${t.name} is down!`, 2600), ms + 500); later(() => feed(t.side === 'hero' ? `${t.name} is down!` : `${t.name} is defeated`, tint(t)), ms + 700); },
+    down(ev, t) { if (!t) return; const ms = Math.max(0, hitAt + IMPACT + 250 - now()); play('down', ms); if (t.side === 'hero') later(() => splash(`${t.name} is down!`, 2600), ms + 500); later(() => (!st || st.phase === 'battle') && feed(t.side === 'hero' ? `${t.name} is down!` : `${t.name} is defeated`, tint(t)), ms + 700); },
     spawn(ev) { newcomers.add(ev.id); }, gone(ev, t) { if (t && !t.down) feed(`${t.name} is out of sight`); },
     undo() { if (card) hide(0); cards = []; feed('The DM took back the last step'); },
   };

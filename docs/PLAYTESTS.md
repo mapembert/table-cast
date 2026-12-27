@@ -565,3 +565,141 @@ Tansy at 1 HP, healing herself and hitting back, was the best moment. Boring: ab
 - **The DM:** a target without a clear line is grey, and the panel shows all its buttons.
 - **Rogue, new for round 4:** Sneak Attack works by itself, and Hide is there.
 - **Also found by the checks:** a healed monster could give away a square in the dark. Fixed.
+
+## Round 4
+
+Pip the Rogue plays for the first time, by Bram's player. Oswin the Wizard is back.
+
+### Dungeon master
+
+**Round 4, DM. Fun: 8/10**
+
+Pip crept in and Oswin's natural 20 killed one goblin. Another dropped Oswin, Pip gave first aid, then won alone with two natural 20s. I never touched HP.
+
+**Bugs**
+- "Oswin may still cast Shield" appeared on a 23 against armor 14. Shield makes 19, so it could not help.
+- Victory on TV lists Oswin under "Fallen", though stable.
+- With every enemy down, the game went on to Round 6. Nothing suggested ending.
+
+**Wanted**
+- Could: judge a check on my main screen. "Pip, Perception 15: success!" reached the TV.
+- Could: strike, Slip away and walk off with the goblin; put the skeleton behind Oswin, with "From behind" chosen before the roll.
+- Could not: turn sneaking into surprise. I saw no such option at Start battle, and a goblin acted first with 21.
+- Not tested: Stealth against 15. My test tool could not pick from the dropdowns, so I asked Perception with "I decide". I saw no sapped, slowed or vexed monster.
+
+**Rules**
+- Right: Sneak Attack added with advantage, not when Pip fought alone; critical dice doubled; Burning Hands halved on a save; first aid Medicine 10; "No clear line" greyed Pip out.
+- Unclear: Pip's attack had advantage, but my card gave no reason.
+- Odd wording: Burning Hands says "if it hits" on a saving throw.
+
+**Since last time**
+Better: grey targets and check answers fix two of my complaints. My turns took about 15 seconds. Still missing: a reward for stealth. One player turn took about 90 seconds; I saw no reason why.
+
+**Top 3**
+1. "Surprised" choice at Start battle: disadvantage on initiative.
+2. When the last enemy falls, offer "The heroes win".
+3. Show why a player has advantage.
+
+### Oswin, the Wizard
+
+**Round 4, Oswin.** We won in round 4, with me stable at 0 HP and Pip on 5.
+
+**Bugs**
+1. In round 1 my target, Goblin 5, was completely off my phone's map, without even a name at the edge. It was five squares away.
+2. My critical Ray of Frost killed Goblin 5, but my phone said only "It is slowed: 2 squares less".
+3. After the skeleton's save, my phone said "Looks like a miss". The later "Saved, half damage" was right.
+4. The TV shouted "Oswin will live" while Pip's first aid die was still rolling.
+
+**Wanted to do**
+- Could: catch two enemies. From my square Burning Hands caught one; planning one step north showed both. One tap did it: 5 damage each.
+- Could not: aim the cone between two enemies, only at one.
+- Could: stay beside the goblin to keep Pip's Sneak Attack possible.
+- Could: refuse Shield. It said 23 against 14, "not enough for this one". Honest, but "Shield!" was still the gold button.
+- Not used: Help.
+
+**Rules**
+- Right: critical damage, 13 saving against DC 13, half damage, Pip's Medicine 14 making me stable.
+- Harsh but right: one hit for 8 took me from full health to dying.
+
+**Fun: 8/10** (same). Finding the square that burned both was my cleverest moment yet. But I lay stable from round 3 with nothing to press.
+
+**Better:** save wording, first aid, target lists that reward planning.
+**Worse:** enemies off screen on my own turn.
+
+**Top 3 small changes**
+1. When a spell is open, zoom until every listed target is visible.
+2. When Shield cannot stop the hit, make "Take the hit" the gold button.
+3. Give a stable hero something small each round, such as cheering a friend.
+
+### Pip, the Rogue
+
+**Round 4 (Pip the Rogue).** We won. Oswin killed one goblin and dropped; I saved him, then killed a goblin and a skeleton with two critical hits in a row, at 5/10 HP.
+
+**Bugs**
+1. None serious. "The DM is deciding" now clears after a miss.
+2. Map placement: half the screen is empty black above me while the fight is cut off at the bottom.
+3. Hidden shows only as a tiny mask beside my hero.
+
+**Wanted to do**
+- Sneak ahead before the fight: no. There is no Hide while exploring, and Stealth from my sheet changed nothing.
+- Hide in battle: yes (20), but I needed two tries to find a square no enemy saw.
+- Strike from hiding: yes. "Sneak Attack! advantage: you are hidden" is excellent. I rolled 6 and 3 and missed.
+- Second stab with my other blade: no button.
+- First aid: one tap, 14, "Oswin is safe now". Perfect.
+- Never landed: Sneak Attack, Vex, a bow shot.
+
+**Rules**
+Right: Hide as an action at level 1, DC 15, bow disadvantage with an enemy adjacent, Sneak Attack conditions. Wrong: my Stealth is only +5; a level 1 Rogue has Expertise in two skills (+7). Missing: the two-weapon bonus attack, my normal second chance at Sneak Attack.
+
+**Fun: 9/10.** Alone at 5 HP, standing over my friend, two natural 20s. Lost points: an 85 second wait for Oswin, and nothing to do with my bonus action.
+
+**Better:** first aid button, reasons on target buttons, "Not all of it" warning. **Worse:** nothing.
+
+**Top 3**
+1. Mark squares where no enemy sees me when I look at Hide.
+2. Add the second-blade bonus attack.
+3. Allow Hide while exploring, so an ambush starts with advantage.
+
+### TV watcher
+
+**Round 4, TV watcher: join screen to "Victory!".**
+
+**Bugs**
+1. "Oswin will live" landed on top of the dice card and hid Pip's name.
+2. Pip's hidden sign appeared while the Stealth die was still spinning. Afterwards no caption said "Pip is hidden", and the eye sign is tiny.
+3. When Oswin fell, I saw no large "Oswin is down!", only "Goblin 3 hits Oswin for 8" and a "Dying" badge.
+4. In the crowd Oswin became "Os…", and Goblin 3 became "Go 3".
+5. The card completely hid Pip during Oswin's critical hit.
+6. "Stable" is as red as "Dying".
+
+**Understood**
+Almost everything. "Advantage: out of hiding. Sneak Attack, 5 more", "Saved: half, 5", "Slip away" and "First aid for Oswin: Medicine, 10 or more" told me who, what and why. Damage numbers stayed on the right figure.
+
+**Missed**
+- "Pip, Perception 15: success!" But what did Pip notice?
+- Sneak Attack was announced, then the attack missed.
+- "Critical hit!" is replaced by a plain "Hit! 9 damage", so the doubled dice go unexplained.
+- The ending puts Oswin among the dead monsters under "Fallen", though Oswin is stable.
+
+**True to D&D?**
+Yes, the best so far: hiding, Sneak Attack, half damage on a save, stabilizing with Medicine. "From behind" is the DM's own ruling, but at least it's explained.
+
+**Fun: 9/10, better than round 3 (8)**
+Oswin down, Pip at 5 HP and alone, then two natural 20s in a row: I'd have jumped off the couch! Boring: about 90 still seconds before Burning Hands.
+
+**Top 3 changes**
+1. Show big banners one at a time, always including "is down!".
+2. Add "Pip is hidden", also in the turn order.
+3. Keep "Critical hit! 13 damage" together.
+
+### Improvements made
+
+- **Sneaking pays off:** Hide works while exploring too, with one try before each fight. A Stealth check that the DM accepts also hides the hero. Whoever starts a fight hidden rolls initiative with advantage and strikes with advantage.
+- **Surprise attack:** a new button for the DM. The enemies roll initiative twice and keep the lower.
+- **Hide shows where:** the squares no enemy can see light up on the phone.
+- **Second blade:** the Rogue has a bonus stab after a light weapon, a second chance for Sneak Attack. It still counts only once a turn.
+- **Expertise:** the Rogue's Stealth and Sleight of Hand are now +7.
+- **Out of the fight, but not bored:** a stable hero can call out to friends once a round. Phones and TV show it.
+- **The phone:** on your turn, and when you open a spell, the map shows every enemy that matters. "Defeated!" when your hit finishes someone. "Take the hit" is the gold button when Shield cannot help.
+- **The TV:** large words come one after the other, "is down!" is never lost, "Critical hit! Double dice: 13 damage" stays together, hidden heroes are named, "Stable" is green, and the ending says "Down, but alive".
+- **The DM:** "The heroes win!" appears when the last enemy falls. The card says why a hero has advantage, and saving throws say "if it fails". Shield is mentioned only when it can help.
