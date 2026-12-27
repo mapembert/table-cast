@@ -1,6 +1,6 @@
 {
   "name": "table-cast",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "description": "Table Cast: a home virtual tabletop with a TV map and phone character sheets",
   "main": "server.js",

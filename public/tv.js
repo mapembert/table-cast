@@ -135,7 +135,7 @@
     const big = [r.total, r.dmg].find((n) => typeof n === 'number'); if (big === undefined || view !== 'game') return;
     if (card && !card.done && now() - card.at < 1600 && cards.length < 4) { cards.push(r); return; } if (card) card.box.remove();
     const box = make('dice', '<p class="by"></p><div class="n"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 3 91 26.5v47L50 97 9 73.500v-47z"/><path class="in" d="M50 3 24 64h52zM9 26.5 24 64 50 97 76 64l15-37.5M9 73.500 24 64M91 73.500 76 64"/></svg><b></b></div><div class="txt"><p class="what"></p><p class="sum"></p><p class="end"></p></div>'), t = tok(r.by), aim = tok(r.target), n = $('.n b', box);
-    box.style.setProperty('--c', t && t.side === 'hero' ? hexOf(t.color) : t ? '#ff8a75' : '#ffd35c'); setText($('.by', box), r.name || (t ? t.name : 'The dungeon master')); setText($('.what', box), String(r.label || '') + (aim && aim !== t ? ` on ${aim.name}` : ''));
+    box.style.setProperty('--c', t && t.side === 'hero' ? hexOf(t.color) : t ? '#ff8a75' : '#ffd35c'); setText($('.by', box), r.name || (t ? t.name : 'The dungeon master')); setText($('.what', box), (r.opp ? 'Opportunity attack: ' : '') + String(r.label || '') + (aim && aim !== t ? ` on ${aim.name}` : ''));
     const mod = Number(r.mod) || 0; setText($('.sum', box), typeof r.d20 === 'number' ? `Rolled ${r.d20}${mod ? (mod > 0 ? ' + ' : ' − ') + Math.abs(mod) : ''}${r.dis ? ', disadvantage' : ''}` : ''); const wait2 = !!aim && r.ok !== undefined && r.ok !== null; card = { r, box, at: now(), done: false };
     const ys = board ? [t && board.where(r.by), aim && board.where(r.target)].filter(Boolean).map((p) => p[1]) : []; if (ys.length && Math.max(...ys) > 0.52 && Math.min(...ys) > 0.36) box.classList.add('high'); // never on top of the ones it is about
     $('.map', el).append(box); const end = () => { setText(n, big); box.classList.add('set'); setText($('.end', box), r.crit ? 'Critical hit!' : r.d20 === 20 ? 'Natural 20!' : r.d20 === 1 ? 'Natural 1' : wait2 ? 'The DM decides' : ''); };
@@ -161,7 +161,7 @@
     heal(ev) { const a = tok(ev.by), b = tok(ev.target); if (!b) return; play('heal'); feed(a && a !== b ? `${a.name} heals ${b.name} for ${ev.n}` : `${b.name} heals ${ev.n}`, '#8ff0ae'); result(ev.by, `Heals ${ev.n}`, true); },
     hold(ev, t) { if (t) feed(`${t.name} waits, and acts last`, tint(t)); },
     down(ev, t) { if (!t) return; const ms = Math.max(0, hitAt + IMPACT + 250 - now()); play('down', ms); later(() => feed(t.side === 'hero' ? `${t.name} is down!` : `${t.name} is defeated`, tint(t)), ms + 700); },
-    spawn(ev) { newcomers.add(ev.id); }, gone(ev, t) { if (t && !t.down) feed(`${t.name} is gone`); },
+    spawn(ev) { newcomers.add(ev.id); }, gone(ev, t) { if (t && !t.down) feed(`${t.name} is out of sight`); },
     undo() { if (card) hide(0); cards = []; feed('The DM took back the last step'); },
   };
   const tint = (t) => (t.side === 'hero' ? hexOf(t.color) : '#ff8a75'), newcomers = new Set();

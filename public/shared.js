@@ -6,12 +6,16 @@
 //   range  in squares. 1 = next to you (diagonals too), 0 = only yourself.
 //   hit    added to a d20 against the target's armor. save: the target rolls instead, d20 + its modifier, and must reach dc to
 //          avoid ALL damage. hit and save both null on an attack: it never misses.
+//   bonus  true: a bonus action, one a turn besides the action. slow: a hit takes this many squares off the target's next move.
 //   uses   times until a rest, or null for no limit. A level 1 caster has 2 spell slots: here each big spell has one use of its own.
 // `color` everywhere in the messages is a number, 0 to 5: the place in S.COLORS. `dex` of a monster is a score, like `abilities`.
 (function (root) {
   'use strict';
   const act = (key, name, type, range, o) => ({ key, name, type, range, hit: null, save: null, dmg: null, dmgType: null, uses: null, ...o });
   const dodge = () => act('dodge', 'Dodge', 'self', 0, { fx: 'guard', text: 'Attacks against you have disadvantage until your next turn starts.' });
+  const basics = () => [dodge(),
+    act('dash', 'Dash', 'self', 0, { text: 'Use your action to run: you get your full speed again this turn.' }),
+    act('disengage', 'Disengage', 'self', 0, { fx: 'guard', text: 'Step back with care: enemies cannot strike you as you walk away this turn.' })];
   const abilities = (str, dex, con, int, wis, cha) => ({ str, dex, con, int, wis, cha });
   const bag = (o) => Object.entries(o).map(([name, n]) => ({ name, n }));
 
@@ -26,8 +30,8 @@
           act('greatsword', 'Greatsword', 'melee', 1, { hit: 5, dmg: '2d6+3', dmgType: 'slashing', fx: 'slash', text: 'A heavy two-handed swing at someone next to you.' }),
           act('flail', 'Flail', 'melee', 1, { hit: 5, dmg: '1d8+3', dmgType: 'bludgeoning', fx: 'smash', text: 'A crushing blow at someone next to you.' }),
           act('javelin', 'Javelin', 'ranged', 6, { hit: 5, dmg: '1d6+3', dmgType: 'piercing', uses: 8, fx: 'arrow', text: 'Throw it up to 30 feet. Longer throws are left out.' }),
-          act('wind', 'Second Wind', 'heal', 0, { dmg: '1d10+1', uses: 2, fx: 'heal', text: 'Catch your breath and heal yourself. Simplified: it takes your action.' }),
-          dodge(),
+          act('wind', 'Second Wind', 'heal', 0, { dmg: '1d10+1', uses: 2, bonus: true, fx: 'heal', text: 'Catch your breath and heal yourself. A bonus action: you can still attack.' }),
+          ...basics(),
         ],
       },
       rogue: {
@@ -39,7 +43,7 @@
           act('sneak', 'Sneak Attack', 'melee', 1, { hit: 5, dmg: '2d6+3', dmgType: 'piercing', fx: 'stab', text: 'Shortsword with 1d6 extra. Only when a friend is next to your target. Simplified: the DM checks this.' }),
           act('shortbow', 'Shortbow', 'ranged', 16, { hit: 5, dmg: '1d6+3', dmgType: 'piercing', fx: 'arrow', text: 'Shoot up to 80 feet. Longer shots and counting arrows are left out.' }),
           act('dagger', 'Throw dagger', 'ranged', 4, { hit: 5, dmg: '1d4+3', dmgType: 'piercing', uses: 2, fx: 'stab', text: 'Throw it up to 20 feet. Longer throws are left out.' }),
-          dodge(),
+          ...basics(),
         ],
       },
       wizard: {
@@ -48,10 +52,11 @@
         bag: bag({ 'Quarterstaff (focus)': 1, Dagger: 2, Robe: 1, Spellbook: 1, "Scholar's pack": 1, 'Gold piece': 5 }),
         actions: [
           act('firebolt', 'Fire Bolt', 'spell', 24, { hit: 5, dmg: '1d10', dmgType: 'fire', fx: 'fire', text: 'Hurl a streak of fire up to 120 feet.' }),
-          act('frost', 'Ray of Frost', 'spell', 12, { hit: 5, dmg: '1d8', dmgType: 'cold', fx: 'frost', text: 'A freezing beam, up to 60 feet. Simplified: it does not slow the target.' }),
+          act('frost', 'Ray of Frost', 'spell', 12, { hit: 5, dmg: '1d8', dmgType: 'cold', slow: 2, fx: 'frost', text: 'A freezing beam, up to 60 feet. A hit slows the target by 10 feet until your next turn.' }),
           act('missile', 'Magic Missile', 'spell', 24, { dmg: '3d4+3', dmgType: 'force', uses: 1, fx: 'magic', text: 'Three darts that never miss, up to 120 feet. Simplified: all three hit one target.' }),
           act('hands', 'Burning Hands', 'spell', 3, { save: { stat: 'dex', dc: 13 }, dmg: '3d6', dmgType: 'fire', uses: 1, fx: 'fire', text: 'A sheet of flame, up to 15 feet. Simplified: one target, and no damage if it saves.' }),
           act('dagger', 'Dagger', 'melee', 1, { hit: 3, dmg: '1d4+1', dmgType: 'piercing', fx: 'stab', text: 'For when someone gets too close.' }),
+          ...basics(),
         ],
       },
       cleric: {
@@ -63,7 +68,7 @@
           act('flame', 'Sacred Flame', 'spell', 12, { save: { stat: 'dex', dc: 13 }, dmg: '1d8', dmgType: 'radiant', fx: 'holy', text: 'Holy fire falls on a target up to 60 feet away. No damage if it saves.' }),
           act('bolt', 'Guiding Bolt', 'spell', 24, { hit: 5, dmg: '4d6', dmgType: 'radiant', uses: 1, fx: 'holy', text: 'A bolt of light, up to 120 feet. Simplified: it does not help the next attack.' }),
           act('cure', 'Cure Wounds', 'heal', 1, { dmg: '2d8+3', uses: 1, fx: 'heal', text: 'Heal yourself or a friend next to you.' }),
-          dodge(),
+          ...basics(),
         ],
       },
     },
@@ -72,7 +77,8 @@
     MONSTERS: {
       goblin: { name: 'Goblin', hp: 10, ac: 15, speed: 6, dex: 15, actions: [
         act('scimitar', 'Scimitar', 'melee', 1, { hit: 4, dmg: '1d6+2', dmgType: 'slashing', fx: 'slash', text: 'A curved blade.' }),
-        act('shortbow', 'Shortbow', 'ranged', 16, { hit: 4, dmg: '1d6+2', dmgType: 'piercing', fx: 'arrow', text: 'Up to 80 feet.' })] },
+        act('shortbow', 'Shortbow', 'ranged', 16, { hit: 4, dmg: '1d6+2', dmgType: 'piercing', fx: 'arrow', text: 'Up to 80 feet.' }),
+        act('disengage', 'Slip away', 'self', 0, { bonus: true, fx: 'guard', text: 'Nimble Escape: a bonus action, and nobody can strike it as it walks away.' })] },
       skeleton: { name: 'Skeleton', hp: 13, ac: 14, speed: 6, dex: 16, actions: [
         act('shortsword', 'Shortsword', 'melee', 1, { hit: 5, dmg: '1d6+3', dmgType: 'piercing', fx: 'stab', text: 'A rusty stab.' }),
         act('shortbow', 'Shortbow', 'ranged', 16, { hit: 5, dmg: '1d6+3', dmgType: 'piercing', fx: 'arrow', text: 'Up to 80 feet.' })] },

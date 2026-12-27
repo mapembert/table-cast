@@ -90,9 +90,9 @@
     if (!r) { put(el, ''); put($('#queue'), ''); shownRoll = null; return; }
     const w = rollWords(r), mod = Number.isFinite(r.mod) ? (r.mod < 0 ? ` − ${-r.mod}` : ` + ${r.mod}`) : '';
     const math = w.sure ? `<b class="total">Sure</b><span class="vs">This one never misses</span>`
-      : `<b class="total">${esc(r.total)}</b><span class="vs">${w.save ? `${esc(w.whom)} needs <b>${w.save.dc}</b> to avoid it` : `against armor <b>${w.ac ?? '?'}</b>`}<small>${r.dis ? 'Dodging, lower of two dice. ' : ''}${Number.isFinite(r.d20) ? `Rolled ${r.d20}${mod}${r.d20 === 20 && !w.save ? ', a natural 20' : r.d20 === 1 && !w.save ? ', a natural 1' : ''}` : ''}</small></span>`;
+      : `<b class="total">${esc(r.total)}</b><span class="vs">${w.save ? `${esc(w.whom)} needs <b>${w.save.dc}</b> to avoid it` : `against armor <b>${w.ac ?? '?'}</b>`}<small>${r.adv ? 'Advantage, higher of two dice. ' : r.dis ? `Disadvantage, lower of two dice: ${esc(r.why || 'the target dodges')}. ` : ''}${Number.isFinite(r.d20) ? `Rolled ${r.d20}${mod}${r.d20 === 20 && !w.save ? ', a natural 20' : r.d20 === 1 && !w.save ? ', a natural 1' : ''}` : ''}</small></span>`;
     const dmg = r.dmg != null ? `<p class="dmg"><b>${esc(typeof r.dmg === 'object' ? r.dmg.total : r.dmg)}</b> ${w.a && w.a.dmgType ? esc(w.a.dmgType) + ' ' : ''}damage if it hits${r.crit ? ', dice doubled' : ''}</p>` : '';
-    put(el, `<div class="card"><h2>${w.by ? face(w.by) : ''}<span><b>${esc(w.who)}</b> ${w.whom ? `attacks <b>${esc(w.whom)}</b>` : ''}<small>${esc(w.what)}</small></span></h2><div class="math">${math}</div>${dmg}
+    put(el, `<div class="card"><h2>${w.by ? face(w.by) : ''}<span><b>${esc(w.who)}</b> ${w.whom ? `attacks <b>${esc(w.whom)}</b>` : ''}<small>${r.opp ? 'Opportunity attack, as it walks away: ' : ''}${esc(w.what)}</small></span></h2><div class="math">${math}</div>${dmg}${r.dice ? `<div class="edge">${[['adv', 'Advantage'], ['dis', 'Disadvantage']].map(([k, w]) => `<button type="button" data-do="edge" data-on="${k}" data-k="e-${k}" aria-pressed="${!!r[k]}">${w}</button>`).join('')}</div>` : ''}
       <div class="verdict"><button type="button" class="hit${r.ok ? ' yes' : ''}" data-do="hit" data-k="hit"><b>Hit ${kbd('H')}</b><small>${r.ok ? 'Suggested' : '&nbsp;'}</small></button><button type="button" class="miss${r.ok ? '' : ' yes'}" data-do="miss" data-k="miss"><b>Miss ${kbd('M')}</b><small>${r.ok ? '&nbsp;' : 'Suggested'}</small></button></div></div>`);
     if (shownRoll !== r.n) { shownRoll = r.n; $('#tray').scrollTop = 0; $('#say').textContent = `${w.who} ${w.whom ? 'attacks ' + w.whom : ''}, ${w.what}. ${w.sure ? '' : r.total + '. '}Suggested: ${r.ok ? 'hit' : 'miss'}.`; }
     el.classList.toggle('wait', shut(g));
@@ -115,7 +115,7 @@
       <div class="steps">${[-5, -1, 1, 5].map((n) => `<button type="button" data-do="hp" data-by="${n}" data-k="hp${n}" aria-label="${n < 0 ? 'Lose' : 'Gain'} ${Math.abs(n)}">${n < 0 ? '−' : '+'}${Math.abs(n)}</button>`).join('')}</div>
       <div class="typed"><input data-k="amount" id="amount" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="Amount" aria-label="Amount of hit points"><button type="button" data-do="hurt" data-k="hurt">Hurt</button><button type="button" data-do="heal" data-k="heal">Heal</button></div></div>`;
     const wait = s.phase === 'battle' && s.turn !== t.id;
-    const acts = hero || t.down || !k ? '' : `<h3>Actions${wait ? '<small>Not its turn</small>' : ''}</h3><div class="grid">${k.actions.map((a) => `<button type="button" class="action" data-do="use" data-key="${a.key}" data-k="u-${a.key}">${esc(a.name)}<small>${a.hit != null ? `+${a.hit} to hit, ` : ''}${a.dmg ? esc(a.dmg) + ', ' : ''}${a.range * S.FEET} ft${a.uses ? `, ${a.uses} uses` : ''}</small></button>`).join('')}</div>`;
+    const acts = hero || t.down || !k ? '' : `<h3>Actions${wait ? '<small>Not its turn</small>' : s.dm.acted ? '<small>Already acted this turn</small>' : ''}</h3><div class="grid">${k.actions.map((a) => `<button type="button" class="action" data-do="use" data-key="${a.key}" data-k="u-${a.key}">${esc(a.name)}<small>${a.hit != null ? `+${a.hit} to hit, ` : ''}${a.dmg ? esc(a.dmg) + ', ' : ''}${a.type === 'self' ? 'Bonus action' : a.range * S.FEET + ' ft'}${a.uses ? `, ${a.uses} uses` : ''}</small></button>`).join('')}</div>`;
     const need = s.phase === 'battle' && s.need.includes(t.id) ? `<button type="button" class="wide" data-do="init" data-id="${esc(t.id)}" data-k="init">Roll for the turn order</button>` : '';
     put(el, `<div class="card">${head}${need}${hp}${acts}<h3>Token</h3><div class="grid"><button type="button" data-do="move" data-k="move">Move</button><button type="button" data-do="place" data-k="place">Place anywhere</button>${hero ? '' : `<button type="button" data-do="hide" data-k="hide">${t.hidden ? 'Show to players' : 'Hide from players'}</button>`}<button type="button" class="danger" data-do="${hero ? 'kick' : 'remove'}" data-k="remove">${hero ? 'Remove player' : 'Remove'}</button></div></div>`);
   }
@@ -310,7 +310,7 @@
     home() { if (!DEMO) location.href = './?home'; }, // the DM seat stays: /dm comes back to it
     fresh() { note = null; lastKey = null; }, retake() { net.send({ t: 'dm', key: lastKey }); }, goback() { net.send({ t: 'dm', key: backKey }); }, again() { note = null; started = false; net.connect(); },
     invite() { openDlg('invite'); }, people() { openDlg('people'); }, monster() { openDlg('monster'); }, dice() { openDlg('dice'); }, log() { openDlg('log'); }, closedlg: closeDlg,
-    hit() { decide(true); }, miss() { decide(false); }, next, undo,
+    edge(b) { const r = pending()[0]; if (r) act({ a: 'edge', roll: r.n, on: r[b.dataset.on] ? null : b.dataset.on }); }, hit() { decide(true); }, miss() { decide(false); }, next, undo,
     pick(b) { const id = b.dataset.id; if (mode && mode.k === 'target' && token(id) && b.closest('#order')) { onTap(token(id).x, token(id).y, id); return; } sel = sel === id && !mode ? null : id; mode = null; ask = null; if (sel && board) board.focus(sel); if (sel) setTimeout(() => $('#panel').scrollIntoView({ block: 'nearest' }), 0); },
     close() { sel = null; mode = null; ask = null; }, cancel() { mode = null; }, zoom(b) { if (!board) return; if (b.dataset.by) board.zoom(+b.dataset.by); else board.fit(); },
     hp(b) { act({ a: 'hp', id: sel, by: +b.dataset.by }); }, hurt() { amount(-1); }, heal() { amount(1); },
@@ -318,7 +318,7 @@
     target(b) { attack(b.dataset.id); },
     move() { mode = { k: 'move', id: sel, free: false }; }, place() { mode = { k: 'move', id: sel, free: true }; },
     hide() { const t = token(sel); if (t) act({ a: 'hide', id: t.id, on: !t.hidden }); }, init(b) { act({ a: 'init', id: b.dataset.id }); },
-    remove() { setAsk('remove', sel); }, kick() { setAsk('kick', sel); }, kickhere(b) { setAsk('kick', b.dataset.id); }, peace() { setAsk('peace'); }, leave() { setAsk('leave'); },
+    remove() { setAsk('remove', sel); }, kick() { setAsk('kick', sel); }, kickhere(b) { setAsk('kick', b.dataset.id); }, peace() { sel = null; setAsk('peace'); $('#order').scrollTop = 0; }, leave() { setAsk('leave'); },
     no() { ask = null; },
     yes() {
       if (!ask || !line || Date.now() - askAt < GAP) return; const q = ask; ask = null;

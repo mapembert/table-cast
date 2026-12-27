@@ -85,5 +85,5 @@
 
   async function awake() { wantAwake = true; try { if (navigator.wakeLock && !document.hidden && (!lock || lock.released)) lock = await navigator.wakeLock.request('screen'); } catch { /* not allowed here, or the battery is low */ } }
 
-  window.NET = { connect, send, leave, forget, awake, games: askGames, count: () => games().length };
+  window.NET = { connect, send, leave, forget, awake, games: askGames, count: () => games().length, has: (code) => games().some((g) => g.role === 'hero' && g.code === String(code)) };
 })();

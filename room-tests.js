@@ -98,7 +98,7 @@ const TESTS = [
     };
     for (const c of Object.values(S.CLASSES)) {
       assert.deepEqual(Object.keys(c).sort(), ['name', 'role', 'hp', 'ac', 'speed', 'abilities', 'skills', 'bag', 'actions'].sort()); assert.deepEqual(Object.keys(c.abilities), stats);
-      assert(c.actions.length >= 3 && c.actions.length <= 5); c.actions.forEach(check); assert.equal(new Set(c.actions.map((a) => a.key)).size, c.actions.length);
+      assert(c.actions.length >= 3 && c.actions.length <= 9); c.actions.forEach(check); assert.equal(new Set(c.actions.map((a) => a.key)).size, c.actions.length);
       assert(c.skills.every((s) => S.SKILLS[s])); assert(c.bag.every((b) => b.name && b.n > 0)); assert.equal(c.hp, { Fighter: 10, Rogue: 8, Wizard: 6, Cleric: 8 }[c.name] + S.MOD(c.abilities.con));
     }
     for (const m of Object.values(S.MONSTERS)) { assert.deepEqual(Object.keys(m).sort(), ['name', 'hp', 'ac', 'speed', 'dex', 'actions'].sort()); m.actions.forEach(check); }
