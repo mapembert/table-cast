@@ -266,11 +266,12 @@
       const a = z * 0.04, b = z * 0.96, n = z * 0.26; g.lineCap = 'round'; g.lineJoin = 'round'; for (const [w, c] of [[0.15, 'rgba(10,11,15,.9)'], [0.08, GOLD]]) { g.lineWidth = z * w; g.strokeStyle = c; g.beginPath(); for (const [x, y, dx, dy] of [[a, a, n, n], [b, a, -n, n], [b, b, -n, -n], [a, b, n, -n]]) { g.moveTo(o.x + x + dx, o.y + y); g.lineTo(o.x + x, o.y + y); g.lineTo(o.x + x, o.y + y + dy); } g.stroke(); }
     }
     // Name, wounds, "Down" and the arrow above whose turn it is.
-    const BADGE = { slow: '#8fdcff', glow: '#ffe07a', help: '#ffe07a', dodge: '#c9ccd6', shield: '#a9b8ff' };
+    const BADGE = { slow: '#8fdcff', glow: '#ffe07a', help: '#ffe07a', dodge: '#c9ccd6', hid: '#b79bff', shield: '#a9b8ff' };
     function sign(k, x, y, r) { // drawn, not letters: no font has them all
       g.beginPath(); g.lineWidth = r * 0.34; g.lineCap = g.lineJoin = 'round';
       if (k === 'slow' || k === 'glow') for (let i = 0; i < (k === 'slow' ? 3 : 4); i++) { const a = i * Math.PI / (k === 'slow' ? 3 : 4) + Math.PI / 2; g.moveTo(x - Math.cos(a) * r, y - Math.sin(a) * r); g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
       else if (k === 'help') { g.arc(x, y, r * 0.9, 0, 7); g.moveTo(x + r * 0.15, y); g.arc(x, y, r * 0.15, 0, 7); }
+      else if (k === 'hid') { g.moveTo(x - r, y); g.quadraticCurveTo(x, y + r, x + r, y); g.moveTo(x - r * 0.6, y + r * 0.4); g.lineTo(x - r * 0.8, y + r * 0.8); g.moveTo(x, y + r * 0.5); g.lineTo(x, y + r); g.moveTo(x + r * 0.6, y + r * 0.4); g.lineTo(x + r * 0.8, y + r * 0.8); }
       else if (k === 'dodge') { g.moveTo(x - r, y); g.lineTo(x + r, y); g.moveTo(x - r * 0.4, y - r * 0.6); g.lineTo(x - r, y); g.lineTo(x - r * 0.4, y + r * 0.6); g.moveTo(x + r * 0.4, y - r * 0.6); g.lineTo(x + r, y); g.lineTo(x + r * 0.4, y + r * 0.6); }
       else { g.moveTo(x - r * 0.8, y - r * 0.8); g.lineTo(x + r * 0.8, y - r * 0.8); g.lineTo(x + r * 0.7, y + r * 0.2); g.lineTo(x, y + r); g.lineTo(x - r * 0.7, y + r * 0.2); g.closePath(); }
       g.stroke();

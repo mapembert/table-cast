@@ -92,6 +92,7 @@
     if (left(a) === 0) return 'None left until you rest.';
     if ((mine() || act.held) && spent(a)) return `You already used your ${a.bonus ? 'bonus action' : 'action'} this turn.`;
     if (rolling()) return 'Wait until everyone has rolled.'; if ((a.type === 'self' || a.type === 'help') && !battle()) return 'This only helps in a fight.';
+    if (a.key === 'hide') { if (is(me, 'hid')) return 'You are hidden already.'; if (!planning() && !act.unseen) return 'An enemy can see you here. Get behind something first.'; }
     return !battle() && waiting ? 'The DM is still deciding your last one.' : '';
   }
   function planWrong() { // why the plan no longer works, or ''
@@ -181,7 +182,7 @@
   }
   const reachWord = (a) => (a.range === 0 ? 'Yourself' : a.range === 1 ? 'Next to you' : squares(a.range));
   const quick = () => (act.bonus || me.hp >= me.max ? null : cls.actions.find((a) => a.bonus && a.type === 'heal' && left(a) !== 0)); // a bonus action worth telling about
-  const CONDITION = { dodge: 'Dodging', disengage: 'Disengaged', slow: 'Slowed', shield: 'Shield: armor +5' };
+  const CONDITION = { dodge: 'Dodging', disengage: 'Disengaged', slow: 'Slowed', shield: 'Shield: armor +5', hid: 'Hidden' };
   // Enemies that get a strike when I walk this way.
   const strikes = (path) => { const all = [[me.x, me.y], ...path], far = (t, c) => dist(t, { x: c[0], y: c[1] }) > 1; return !battle() || (act.conditions || []).includes('disengage') ? [] : s.tokens.filter((t) => t.side === 'monster' && !t.down && !(t.tags || []).includes('spent') && all.some((c, i) => all[i + 1] && !far(t, c) && far(t, all[i + 1]))); };
   function line() { // one line above the moves: what is planned, or what is still possible
@@ -207,8 +208,9 @@
   }
   // Why this attack rolls two dice, before it is chosen.
   function odds(a, t) {
-    if (a.hit == null || t.side !== 'monster') return ''; const at = standAt(), tags = t.tags || [], near = a.range > 1 && s.tokens.find((o) => o.side === 'monster' && !o.down && dist(at, o) <= 1), bad = tags.includes('dodge') ? 'it dodges' : near ? `${near.name} is next to you` : '', good = tags.includes('glow') ? 'it glows' : tags.includes('help') ? 'a friend helps' : '', wall = a.range > 1 && s.tokens.find((o) => o !== t && o !== me && !o.down && S.cover(at, t, o)), hide = wall ? `<span class="soft"> half cover, +2 armor: behind ${esc(wall.name)}</span>` : '';
-    return hide + (bad && good ? '' : bad ? `<span class="ouch"> disadvantage: ${esc(bad)}</span>` : good ? `<span class="nice"> advantage: ${good}</span>` : '');
+    if (a.hit == null || t.side !== 'monster') return ''; const at = standAt(), tags = t.tags || [], near = a.range > 1 && s.tokens.find((o) => o.side === 'monster' && !o.down && dist(at, o) <= 1), bad = tags.includes('dodge') ? 'it dodges' : near ? `${near.name} is next to you` : '', good = is(me, 'hid') ? 'you are hidden' : tags.includes('glow') ? 'it glows' : tags.includes('help') ? 'a friend helps' : '', wall = a.range > 1 && s.tokens.find((o) => o !== t && o !== me && !o.down && S.cover(at, t, o)), hide = wall ? `<span class="soft"> half cover, +2 armor: behind ${esc(wall.name)}</span>` : '';
+    const pal = a.sneak && !bad && (good || s.tokens.some((o) => o !== me && o.side === 'hero' && !o.down && dist(o, t) <= 1)) ? '<span class="nice"> Sneak Attack!</span>' : '';
+    return pal + hide + (bad && good ? '' : bad ? `<span class="ouch"> disadvantage: ${esc(bad)}</span>` : good ? `<span class="nice"> advantage: ${good}</span>` : '');
   }
   // Who else a cone catches.
   function also(a, t) { if (!a.cone) return ''; const at = standAt(), l = s.tokens.filter((o) => o !== t && o !== me && !o.down && S.cone(at, t, a.range, o) && clear(at, o)); return l.length ? `<span class="${l.some((o) => o.side === 'hero') ? 'ouch' : ''}"> and ${esc(l.map((o) => o.name).join(', '))}${l.some((o) => o.side === 'hero') ? '!' : ''}</span>` : ''; }
@@ -219,6 +221,7 @@
     return `<div class="act"><div class="head"><h2>${planning() ? 'Plan: ' : ''}${esc(a.name)}</h2>${self || !list.length ? '' : btn('map', 'On the map', 'btn tomap')}${btn('back', 'Back')}</div><p>${esc(a.text)}</p><p class="facts">${esc(facts)}</p>${no ? `<p class="why">${esc(no)}</p>` : ''}${pick}${self ? '' : rest}</div>`;
   }
   function actTab() {
+    if (act.ask && !me.down && !guard && !rolling()) { const w = act.ask.skill || S.ABILITIES[act.ask.stat], m2 = act.ask.skill ? S.MOD(cls.abilities[S.SKILLS[w]]) + (cls.skills.includes(w) ? S.PROF : 0) : S.MOD(cls.abilities[act.ask.stat]); return `<div class="act"><h2>The DM asks: ${esc(w)}</h2><p>You add ${sign(m2)}${act.ask.skill && cls.skills.includes(w) ? ': you are good at this' : ''}.</p>${btn(act.ask.skill ? 'skill' : 'stat', `Roll ${esc(w)}`, 'gold big', act.ask.skill || act.ask.stat)}</div>`; }
     if (guard && !me.down) return `<div class="act"><h2>Cast Shield?</h2><p>${esc(guard.text)}</p><p>${guard.saves ? '+5 armor would stop it.' : '+5 armor is not enough for this one, but it lasts until your next turn.'} It costs a spell slot (${left(cls.actions.find((x) => x.react))} left).</p>${btn('shield', 'Shield!', 'gold big')}${btn('noshield', 'Take the hit')}</div>`;
     if (me.down) {
       const v = me.saves || { ok: 0, bad: 0 }, pips = (n, k, w) => `<p class="pips ${k}"><b>${w}</b>${[1, 2, 3].map((i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}<span class="sr">${n} of 3</span></p>`;
@@ -311,13 +314,14 @@
     if (e.e === 'roll' && e.target === id && e.dmg != null && e.by !== id) { const a = cls && cls.actions.find((x) => x.react); guard = a && e.ok && !e.crit && e.d20 != null && !/save/.test(e.label || '') && left(a) > 0 && act.canReact ? { n: e.n, text: `${e.name} would hit you: ${e.total} against armor ${act.ac + (e.cover ? 2 : 0)}, for ${e.dmg}.`, saves: e.total < act.ac + 5 + (e.cover ? 2 : 0) } : null; if (guard) { play('soon'); if (navigator.vibrate) safe(() => navigator.vibrate(150)); draw(); } }
     if (e.e === 'roll' && e.opp && e.target === id) toast(`${s ? nameOf(e.by) : 'Somebody'} strikes as you walk away: ${e.total} against armor ${act.ac ?? cls.ac}.`, false, 5000);
     if (e.e === 'settled' && waiting && e.n === waitN) { waiting = null; clearInterval(spinT); card('–', 'Decided', 'They slipped out of sight, so you cannot see how it ended.', 4000); }
+    if (e.e === 'ask' && e.id === id) { tab = 'act'; aim = null; play('soon'); if (navigator.vibrate) safe(() => navigator.vibrate(150)); }
     if (e.e === 'save') { const who = e.id === id ? 'You' : nameOf(e.id), w = e.end === 'up' ? `${who} rolled a 20: back up with 1 hit point!` : e.end === 'stable' ? `${who} ${who === 'You' ? 'are' : 'is'} safe now.` : e.end === 'dead' ? `${who} ${who === 'You' ? 'have' : 'has'} died.` : ''; if (w) setTimeout(() => toast(w, false, 5000), 1200); }
     if (e.e === 'down' && e.id !== id && s && token(e.id) && token(e.id).side === 'hero') toast(`${nameOf(e.id)} is dying! Heal them, or use Help next to them.`, false, 6000);
     if (guard && ((['hit', 'miss'].includes(e.e) && e.target === id) || e.e === 'undo' || (e.e === 'shield' && e.id === id))) guard = null;
     if (e.e === 'shield' && e.id === id) toast(e.ok ? 'Shield! The attack bounces off.' : 'Shield! But this one is still strong enough.');
     if (e.e === 'roll' && e.by === id) {
       const sum = e.d20 == null ? '' : `${e.d20} ${e.mod < 0 ? '−' : '+'} ${Math.abs(e.mod || 0)} = ${e.total}`;
-      if (e.target && e.dmg != null) { waiting = e.target; waitN = e.n; roll(e.total ?? null, (e.again ? `The DM ${e.again === 'plain' ? 'takes that back' : `gives ${e.again === 'adv' ? 'advantage' : 'disadvantage'}`}: ` : '') + (e.opp ? 'Free strike! ' : '') + (e.crit ? 'Critical! ' : '') + (e.label || 'Attack'), `${sum ? sum + '. ' : ''}${e.dice && e.dice.length > 1 && (e.dis || e.adv) ? `Dice ${e.dice.join(' and ')}, ${e.adv ? 'advantage' : 'disadvantage'}${e.why ? ': ' + e.why : ''}. ` : ''}${e.cover ? `Half cover behind ${e.cover}, +2 armor. ` : ''}Looks like a ${e.ok ? `hit for ${e.dmg}` : 'miss'}. The DM decides.`, e.opp ? 12000 : 7000); } else roll(e.total, e.label || 'Roll', sum && e.mod ? sum : `You rolled ${e.total}.`);
+      if (e.target && e.dmg != null) { waiting = e.target; waitN = e.n; roll(e.total ?? null, (e.again ? `The DM ${e.again === 'plain' ? 'takes that back' : `gives ${e.again === 'adv' ? 'advantage' : 'disadvantage'}`}: ` : '') + (e.opp ? 'Free strike! ' : '') + (e.crit ? 'Critical! ' : '') + (e.label || 'Attack'), `${sum ? sum + '. ' : ''}${e.dice && e.dice.length > 1 && (e.dis || e.adv) ? `Dice ${e.dice.join(' and ')}, ${e.adv ? 'advantage' : 'disadvantage'}${e.why ? ': ' + e.why : ''}. ` : ''}${e.sneak ? `Sneak Attack: ${e.sneak} more damage. ` : ''}${e.cover ? `Half cover behind ${e.cover}, +2 armor. ` : ''}Looks like a ${e.ok ? `hit for ${e.dmg}` : 'miss'}. The DM decides.`, e.opp ? 12000 : 7000); } else roll(e.total, e.label || 'Roll', sum && e.mod ? sum : `You rolled ${e.total}.`);
     } else if (e.e === 'init' && e.id === id) roll(e.roll, 'Initiative', `You rolled ${e.roll}. Highest goes first.`);
     else if ((e.e === 'hit' || e.e === 'miss') && e.by === id) { waiting = null; clearInterval(spinT); card(e.e === 'hit' ? e.dmg : '–', e.e === 'hit' ? 'Hit!' : 'Missed', e.e === 'hit' ? `${e.dmg} damage to ${s ? nameOf(e.target) : 'it'}${e.half ? ', half of it' : ''}.${e.slow ? ' It is slowed: 2 squares less.' : ''}` : `The attack misses ${s ? nameOf(e.target) : 'it'}.`, 3000); }
     else if (e.e === 'hit' && e.target === id && hurts.push(`${e.by && s ? nameOf(e.by) : 'Something'} hit you for ${e.dmg}`)) toast(e.by && s ? `${nameOf(e.by)} hits you: ${e.dmg} damage.` : `You lose ${e.dmg} HP.`);

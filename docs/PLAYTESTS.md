@@ -149,6 +149,8 @@ At 2 HP, I chose to heal Bram (4/12), and my planned heal survived both our move
 
 ## Round 1
 
+Bram the Fighter and Oswin the Wizard, with a TV watcher from here on.
+
 ### Dungeon master
 
 **Round 1, DM.** I ran three rounds with Bram and Oswin. Two goblins died, two were left on 1 HP, and Bram's lowest was 8/12.
@@ -290,6 +292,8 @@ Bram's natural 20 for 17 was a couch-cheer moment. But his first turn left the p
 - **Fixed:** Disengage now ends with the turn, and names in a crowd keep their number.
 
 ## Round 2
+
+The same heroes against a tougher enemy. They lost.
 
 ### Dungeon master
 

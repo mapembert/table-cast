@@ -90,9 +90,9 @@ const TESTS = [
   ['shared.js is complete and matches the contract', stub, async () => {
     assert.deepEqual(CLS, ['fighter', 'rogue', 'wizard', 'cleric']); assert.deepEqual(Object.keys(S.MONSTERS), ['goblin', 'skeleton', 'ogre']);
     const stats = Object.keys(S.ABILITIES); assert.deepEqual(stats, ['str', 'dex', 'con', 'int', 'wis', 'cha']);
-    const ACT = ['key', 'name', 'type', 'range', 'hit', 'save', 'dmg', 'dmgType', 'uses', 'fx', 'text'].sort(), MORE = ['bonus', 'slow', 'slot', 'cone', 'half', 'react', 'lit'], int = Number.isInteger;
+    const ACT = ['key', 'name', 'type', 'range', 'hit', 'save', 'dmg', 'dmgType', 'uses', 'fx', 'text'].sort(), MORE = ['bonus', 'slow', 'slot', 'cone', 'half', 'react', 'lit', 'sneak'], int = Number.isInteger;
     const check = (a) => {
-      assert.deepEqual(Object.keys(a).filter((k) => !MORE.includes(k)).sort(), ACT, a.key); for (const k of MORE) assert([undefined, true].includes(a[k]) || (k === 'slow' && int(a[k])), a.key + ' ' + k); assert(['melee', 'ranged', 'spell', 'heal', 'self', 'help'].includes(a.type)); assert(int(a.range)); assert(S.FX.includes(a.fx)); assert(a.text && a.name);
+      assert.deepEqual(Object.keys(a).filter((k) => !MORE.includes(k)).sort(), ACT, a.key); for (const k of MORE) assert([undefined, true].includes(a[k]) || (k === 'slow' && int(a[k])) || (k === 'sneak' && a[k] === '1d6'), a.key + ' ' + k); assert(['melee', 'ranged', 'spell', 'heal', 'self', 'help'].includes(a.type)); assert(int(a.range)); assert(S.FX.includes(a.fx)); assert(a.text && a.name);
       assert(a.hit === null || int(a.hit)); assert(a.uses === null || a.uses > 0); assert(a.save === null || (stats.includes(a.save.stat) && int(a.save.dc))); assert(a.dmg === null || /^\d+d\d+([+-]\d+)?$/.test(a.dmg));
       assert.equal(a.dmg === null, ['self', 'help'].includes(a.type)); assert.equal(a.dmgType !== null, ['melee', 'ranged', 'spell'].includes(a.type)); assert(!(a.hit && a.save));
     };
