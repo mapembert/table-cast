@@ -105,6 +105,9 @@
     if ($('h1', h).textContent !== title) { setText($('h1', h), title); if (!calm() && h.animate) h.animate([{ transform: 'scale(.97)', opacity: 0.3 }, { transform: 'none', opacity: 1 }], 350); }
     setText($('p', h), !fight ? (map ? map.name : '') : need.length ? `Waiting for ${need.length > 2 ? `${need.length} players` : need.join(' and ')}` : n && n !== t ? `Next: ${n.name}` : '');
   }
+  // A death save counts on the list only when its die has stopped.
+  const pipsOf = new Map();
+  function pips(t) { const v = t.saves || {}, w = '♥'.repeat(v.ok || 0) + '✗'.repeat(v.bad || 0), p = pipsOf.get(t.id); if (!w || !p) { pipsOf.set(t.id, { w }); return w; } if (p.w === w || p.next === w) return p.w; p.next = w; later(() => { pipsOf.set(t.id, { w }); if (view === 'game') list(); }, 1300); return p.w; }
   const WOUND = ['', 'Hurt', 'Badly hurt', 'Down'];
   function list() {
     const fight = st.phase === 'battle', heroes = st.tokens.filter((t) => t.side === 'hero' && !t.hidden), away = new Set(((room && room.heroes) || []).filter((h) => h.away).map((h) => h.id)); let rows = heroes, more = 0;
@@ -121,7 +124,7 @@
       const hero = t.side === 'hero', o = fight && (st.order || []).find((x) => x.id === t.id), left = hero && t.max ? Math.max(0, Math.min(1, t.hp / t.max)) : 1;
       r.className = `unit ${hero ? 'pal' : 'foe'}${t.down ? ' down' : ''}${fight && t.id === st.turn ? ' on' : ''}${fight && t.id === st.next && t.id !== st.turn ? ' next' : ''}${away.has(t.id) ? ' off' : ''}`; r.style.setProperty('--c', hero ? hexOf(t.color) : '#e0533d');
       face(r.firstChild, t.kind, hero ? t.color : null, t.name); setText($('.mid > b', r), t.name); $('.hp', r).hidden = !hero; setText($('.mid small', r), hero ? '' : [WOUND[t.hurt], (t.tags || []).includes('slow') && 'Slowed'].filter(Boolean).join(', ')); const f = $('.hp i', r); f.style.width = left * 100 + '%'; f.className = left > 0.5 ? '' : left > 0.26 ? 'mid2' : 'low';
-      setText(r.lastChild, hero ? (fight && !o && (st.need || []).includes(t.id) ? 'Roll!' : t.down ? ((t.tags || []).includes('dead') ? 'Dead' : (t.tags || []).includes('stable') ? 'Stable' : `Dying ${'♥'.repeat((t.saves || {}).ok || 0)}${'✗'.repeat((t.saves || {}).bad || 0)}`.trim()) : t.max ? `${t.hp}/${t.max}` : '') : '');
+      setText(r.lastChild, hero ? (fight && !o && (st.need || []).includes(t.id) ? 'Roll!' : t.down ? ((t.tags || []).includes('dead') ? 'Dead' : (t.tags || []).includes('stable') ? 'Stable' : `Dying ${pips(t)}`.trim()) : t.max ? `${t.hp}/${t.max}` : '') : '');
     });
     setText($('.more', el), more ? `and ${more} more` : ''); setText($('.at', el), code ? `Join: ${plain()}, code ${code}` : '');
   }
@@ -131,14 +134,19 @@
 
   // ---- the big dice. An attack stays until the DM has decided. The suggestion (ok) is for the DM and is not shown. ----
   let card = null, cards = [];
+  // Of six places on the map, the one where the card hides the fewest figures. The two it is about count most.
+  function spot(box, about) {
+    const m = $('.map', el), W = m.clientWidth, H = m.clientHeight, w = box.offsetWidth, h = box.offsetHeight, gap = H * 0.025, low = H - h - H * 0.115, seen = board && st ? st.tokens.map((t) => [board.where(t.id), about.includes(t.id) ? 5 : t.down ? 0.5 : 1]).filter((q) => q[0]) : [], half = H * 0.09; let best = null;
+    for (const [x, y] of [[(W - w) / 2, low], [(W - w) / 2, gap], [W - w - gap, low], [W - w - gap, gap], [gap, low], [gap, gap]]) { let n = 0; for (const [[a, b], k] of seen) { const dx = Math.max(x - a * W, 0, a * W - x - w), dy = Math.max(y - b * H, 0, b * H - y - h); if (dx < half && dy < half) n += k; } if (!best || n < best.n) best = { n, x, y }; }
+    const right = best.x > (W - w) / 2 + 1; Object.assign(box.style, { left: right ? 'auto' : `${best.x}px`, right: right ? `${gap}px` : 'auto', top: `${best.y}px`, bottom: 'auto', transform: 'none' });
+  }
   function dice(r) {
     const big = [r.total, r.dmg].find((n) => typeof n === 'number'); if (big === undefined || view !== 'game') return; if (r.again) { const i = cards.findIndex((c) => c.n === r.n); if (i >= 0) { cards[i] = r; return; } if (card && card.r.n === r.n) { card.box.remove(); card = null; } }
     if (card && !card.done && now() - card.at < (r.target ? 6000 : 1600) && cards.length < 6) { cards.push(r); return; } if (card) card.box.remove();
     const box = make('dice', '<p class="by"></p><div class="n"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 3 91 26.5v47L50 97 9 73.500v-47z"/><path class="in" d="M50 3 24 64h52zM9 26.5 24 64 50 97 76 64l15-37.5M9 73.500 24 64M91 73.500 76 64"/></svg><b></b></div><div class="txt"><p class="what"></p><p class="sum"></p><p class="end"></p></div>'), t = tok(r.by), aim = tok(r.target), save = !!aim && /save, \d+ or more$/.test(r.label || ''), n = $('.n b', box); // a save is rolled by the target
     box.style.setProperty('--c', t && t.side === 'hero' ? hexOf(t.color) : t ? '#ff8a75' : '#ffd35c'); setText($('.by', box), save ? aim.name : r.name || (t ? t.name : 'The dungeon master')); setText($('.what', box), (r.again ? `The DM ${r.again === 'plain' ? 'takes that back' : `gives ${r.again === 'adv' ? 'advantage' : 'disadvantage'}`}: ` : '') + (r.opp ? 'Opportunity attack: ' : '') + String(r.label || '') + (aim && aim !== t && !save ? ` on ${aim.name}` : ''));
     const mod = Number(r.mod) || 0; setText($('.sum', box), typeof r.d20 === 'number' ? `Rolled ${r.dice && r.dice.length > 1 && (r.adv || r.dis) ? r.dice.join(' and ') + ', keeps ' : ''}${r.d20}${mod ? (mod > 0 ? ' + ' : ' − ') + Math.abs(mod) : ''}${r.adv || r.dis ? `. ${r.adv ? 'Advantage' : 'Disadvantage'}${r.why ? ': ' + r.why : ''}` : ''}${r.sneak ? `. Sneak Attack, ${r.sneak} more` : ''}${r.cover ? `. Half cover behind ${r.cover}` : ''}` : ''); const wait2 = !!aim && r.ok !== undefined && r.ok !== null; card = { r, box, at: now(), done: false };
-    const ys = board ? [t && board.where(r.by), aim && board.where(r.target)].filter(Boolean).map((p) => p[1]) : []; if (ys.length && Math.max(...ys) > 0.52 && Math.min(...ys) > 0.36) box.classList.add('high'); // never on top of the ones it is about
-    $('.map', el).append(box); const end = () => { setText(n, big); box.classList.add('set'); setText($('.end', box), r.crit ? 'Critical hit!' : r.d20 === 20 ? 'Natural 20!' : r.d20 === 1 ? 'Natural 1' : wait2 ? 'The DM decides' : ''); };
+    $('.map', el).append(box); spot(box, [r.by, r.target]); const end = () => { setText(n, big); box.classList.add('set'); setText($('.end', box), r.crit ? 'Critical hit!' : r.d20 === 20 ? 'Natural 20!' : r.d20 === 1 ? 'Natural 1' : wait2 ? 'The DM decides' : ''); };
     if (calm()) end(); else { let i = 0; const top = typeof r.d20 === 'number' ? 20 : Math.max(6, big), roll = () => { if (!box.isConnected) return; if (i++ > 8) return end(); setText(n, 1 + Math.floor(Math.random() * top)); later(roll, 45 + i * 9); }; roll(); }
     hide(wait2 ? 30000 : 4800); if (r.done) result(r.n, ...r.done);
   }
@@ -150,18 +158,19 @@
   const IMPACT = typeof BOARD !== 'undefined' ? BOARD.IMPACT : 400; let hitAt = 0;
   const EV = {
     move(ev, t) { if (!t || !Array.isArray(ev.path)) return; const n = Math.min(40, ev.path.length - 1), per = typeof BOARD !== 'undefined' ? BOARD.stepTime(Math.max(1, n)) : 170; for (let i = 0; i < n; i++) later(() => { if (sound && awake) snd('step', t.kind); }, i * per + 40); },
-    door(ev) { play('door'); feed(ev.open ? 'A door opens' : 'A door closes'); },
+    door(ev) { play('door'); const w = tok(ev.by); feed(w ? `${w.name} ${ev.open ? 'opens' : 'shuts'} a door` : ev.open ? 'A door opens' : 'A door shuts', w ? tint(w) : null, 9000); },
     battle() { play('battle'); splash('Battle!'); feed('Everyone rolls for initiative', '#ffd35c'); },
     peace(ev) { play('peace'); cards = []; if (card) hide(0); splash(ev.why === 'won' ? 'Victory!' : ev.why === 'lost' ? 'The heroes fall' : ev.why === 'flee' ? 'The enemies flee!' : 'The battle is over', 4500); const up = st ? st.tokens.filter((t) => t.side === 'hero' && !t.down).map((t) => `${t.name} ${t.hp}/${t.max}`) : []; feed([ev.fell && ev.fell.length && `Fallen: ${ev.fell.join(', ')}`, ev.fled && ev.fled.length && `Fled: ${ev.fled.join(', ')}`, up.length && `Standing: ${up.join(', ')}`].filter(Boolean).join('. '), '#ffd35c', 14000); },
-    ask(ev, t) { if (t) feed(`The DM asks ${t.name}: ${ev.what}`, '#ffd35c'); },
+    ask(ev, t) { if (t) feed(`The DM asks ${ev.all ? 'everybody' : t.name}: ${ev.what}`, '#ffd35c', 12000); },
+    answer(ev, t) { if (t) later(() => feed(`${t.name}, ${ev.what} ${ev.total}: ${ev.ok ? 'success!' : 'not this time'}`, ev.ok ? '#8ff0ae' : '#c9ccd6', 9000), 1300); },
     settled(ev) { result(ev.n, 'Out of sight', false); },
     save(ev, t) { if (!t) return; const w = { up: `${t.name} is back up!`, stable: `${t.name} will live`, dead: `${t.name} has died` }[ev.end]; later(() => { feed(w || `${t.name} ${ev.d20 >= 10 ? 'hangs on' : 'is slipping away'}: ${ev.ok} of 3 good, ${ev.bad} of 3 bad`, ev.end === 'dead' || (!w && ev.d20 < 10) ? '#ff8a75' : '#8ff0ae', 9000); if (w) { splash(w, 3000); play(ev.end === 'dead' ? 'down' : 'heal'); } }, ev.d20 ? 1100 : 100); },
     self(ev, t) { if (t) feed(`${t.name}: ${ev.name}`, tint(t)); },
     turn(ev) { if (tok(ev.id)) play('turn'); },
     init(ev, t) { if (t) { play('dice'); feed(`${t.name} rolls ${ev.roll} for initiative`, tint(t)); } },
     roll(ev) { const r = ev.ROLL || ev.roll || ev; if (typeof r.by === 'string' && r.by !== 'dm' && !tok(r.by)) return; play('dice'); dice(r); },
-    hit(ev) { const a = tok(ev.by), b = tok(ev.target); if (!b) return; blow(ev, 'hit'); const n = Number.isFinite(ev.dmg) ? ` for ${ev.dmg}` : ''; feed((a ? `${a.name} hits ${b.name}${n}` : `${b.name} is hit${n}`) + (ev.slow ? ' and slows it' : ''), tint(a || b)); result(ev.n, ev.half ? `Saved: half, ${ev.dmg}` : `Hit! ${ev.dmg} damage${ev.slow ? ', slowed' : ''}`, b.side === 'hero' ? 'bad' : true); },
-    miss(ev) { const a = tok(ev.by), b = tok(ev.target); if (!b) return; blow(ev, 'miss'); feed(a ? `${a.name} misses ${b.name}` : `${b.name} is missed`, tint(a || b)); result(ev.n, 'Miss', false); },
+    hit(ev) { const a = tok(ev.by), b = tok(ev.target); if (!b) return; blow(ev, 'hit'); const n = Number.isFinite(ev.dmg) ? ` for ${ev.dmg}` : ''; feed((a ? `${a.name} ${ev.graze ? 'grazes' : 'hits'} ${b.name}${n}` : `${b.name} loses ${ev.dmg} HP: the DM's call`) + (ev.slow ? ' and slows it' : ''), tint(a || b)); result(ev.n, ev.graze ? `Miss, but it grazes: ${ev.dmg}` : ev.half ? `Saved: half, ${ev.dmg}` : `Hit! ${ev.dmg} damage${ev.slow ? ', slowed' : ''}`, b.side === 'hero' ? 'bad' : true); },
+    miss(ev) { const a = tok(ev.by), b = tok(ev.target); if (!b) return; blow(ev, 'miss'); feed(ev.save ? `${b.name} saves: no damage` : a ? `${a.name} misses ${b.name}` : `${b.name} is missed`, tint(a || b)); result(ev.n, ev.save ? 'Saved!' : 'Miss', ev.save && b.side === 'hero'); },
     heal(ev) { const a = tok(ev.by), b = tok(ev.target); if (!b) return; play('heal'); feed(a && a !== b ? `${a.name} heals ${b.name} for ${ev.n}` : `${b.name} heals ${ev.n}${ev.label ? ` with ${ev.label}` : ''}`, '#8ff0ae'); },
     shield(ev, t) { if (!t) return; play('guard'); feed(ev.ok ? `${t.name} casts Shield: the blow bounces off!` : `${t.name} casts Shield`, tint(t)); },
     hold(ev, t) { if (t) feed(`${t.name} waits, and acts last`, tint(t)); },

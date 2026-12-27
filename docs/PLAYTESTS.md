@@ -427,3 +427,141 @@ A goblin behind the wizard, Shield, Burning Hands, then two heroes down within 2
 - **Walking monsters:** the lit squares stay lit, and a tap on one walks there. The panel goes on to the next monster by itself.
 - **The phone:** "Do it" does what is still possible and says what is not. A square you picked is kept when you open a spell. Only targets in reach are listed.
 - **Fixed:** "The DM is deciding" could stay forever when the enemy slipped out of sight. The TV zoomed out when the last hero fell. The "Turn order" heading was cut off. An opportunity attack keeps its name when the DM gives advantage.
+
+## Round 3
+
+Bram the Fighter and Tansy the Cleric this time. Oswin's player is Tansy. The round was started twice: the first try was broken off early, and these comments are about the second.
+
+### Dungeon master
+
+**Round 3, DM.** Four rounds in one room. Two goblins died, Tansy fell, and on round 5 the last goblin and skeleton fled.
+
+**Honest note:** the dice wouldn't drop anyone. Late in round 4 I took Tansy's last 4 HP myself, by tapping −5, to test dying.
+
+**Bugs**
+1. Shortbow offered Tansy as a normal target; only after tapping did it say "No clear line to that target".
+2. I asked all for Perception. The answers (Tansy 22, Bram 13) appeared in my Log, not on my main screen.
+3. The TV said only "The DM asks Tansy", though I had asked both.
+4. After Slip away, the bottom button row is clipped.
+
+**What I wanted to do**
+- Could: walk by tapping lit squares, open a door the heroes had shut, and give advantage before the roll, with "From behind" on the TV.
+- Could not: set a difficulty for the check.
+
+**Rules**
+- Right: one death save on Tansy's turn; 14 counted as a success. Healing plus a mace attack in one turn is fine.
+- Fine for families: Tansy became stable when the enemies fled.
+- Not seen: first aid (Bram used Help against the skeleton instead), healing a dying hero, cover.
+
+**Fun: 8/10.** Shutting the door on my goblin was brilliant, and so was Tansy going from 1 HP back to 8. "Tansy hangs on: 1 of 3 good" is great TV. Points lost: many misses, and one player turn took over a minute.
+
+**Since last time**
+- Better: walking monsters, panel follows the turn, advantage, endings.
+- Worse: nothing.
+
+**Top 3 small changes**
+1. Grey out targets without a clear line.
+2. Show check results on my screen, with pass/fail against a difficulty.
+3. When a hero is dying, suggest first aid to neighbours.
+
+### Bram, the Fighter
+
+**Round 3 (Bram).** I killed one goblin, Tansy one. She dropped in round 4, rolled a death save, and the enemies fled. I ended on 12/12.
+
+**Bugs**
+1. "The DM is deciding" is NOT fixed. My round 1 Greatsword missed (7), "Missed" appeared, but the line stayed over 30 seconds, until I ended my turn. My two hits cleared it, so look at misses.
+2. Tansy went from 4 HP to dying right after the TV said "Skeleton 4 misses Tansy". I saw no attack or damage.
+3. The map moved when Skeleton 4 appeared, just as I tapped a square; my tap did nothing.
+
+**Wanted to do**
+- Slam the door on the archer, then charge the other goblin: yes, brilliant.
+- Protect Tansy: no. I stood beside her unhurt while everything attacked her. I had no way to step in.
+- First aid: my mistake. I had planned Help on the skeleton before she fell, then tapped "Do it" without thinking.
+- Death saves for me, Dodge, Dash, cover: not tested.
+
+**Rules**
+Help reads right (advantage, or Medicine 10). Tansy's 14 counted as a good save: right. Goblins kept getting "Advantage: the DM gave it", without a reason. Weapon mastery is still missing.
+
+**Fun: 8/10.** The door slam felt like real D&D, and "Tansy is dying!" made me jump. Lost points: I felt like a spectator to her beating, and one turn of hers took 80 seconds.
+
+**Better:** the Perception button, the wider battle map, the fallen-friend alert, "ran away. The fight is over!". **Worse:** nothing.
+
+**Top 3**
+1. Clear "deciding" after a miss.
+2. A Fighter "Protect" reaction: an enemy attacking a friend next to me gets disadvantage.
+3. When a friend starts dying, pause my plan and offer "First aid" first.
+
+### Tansy, the Cleric
+
+**Round 3, Tansy the Cleric.** Two goblins fell, I dropped in round 4, then the last two enemies fled. I ended stable.
+
+**Bugs**
+1. Sacred Flame (12 squares) showed only Goblin 2, plus "1 more out of reach". The other was Goblin 3, five squares away. A wall was the likely problem, not distance.
+2. Goblin 2 rolled 20 + 2 on its save. My phone said "The attack misses"; the TV showed a big 22 and "Miss".
+3. "Goblin 3 hit you for 8" stayed on my screen after I had healed.
+4. On my phone, Goblin 3's name sat on a dead goblin while Goblin 3 itself was off screen.
+
+**Wanted to do**
+- Could: Mace plus Healing Word, planned together, done with one tap (6 damage, 7 healed, from 1 HP). Walk 2, then Sacred Flame.
+- Could not: set Bram up. Guiding Bolt did 18 and killed its target.
+- Not needed: Help, or saving Bram.
+- I rolled 22 on Perception and saw no answer, not even "success".
+
+**Rules**
+- Right: shared slots, bonus action healing, +5 and DC 13, death saves (I rolled 14: 1 of 3).
+- Fine: stable once the fight ended.
+- Not tested: two slot spells in one turn, which 5e forbids; skeletons taking double mace damage.
+
+**Fun: 8/10** (same). Fighting on from 1 HP was thrilling, and the death save had real tension.
+
+**Better:** being down now matters; my chosen walk is kept.
+**Worse:** the phone often hid enemies off screen.
+
+**Top 3 small changes**
+1. Say "no clear line" or "too far", whichever is true.
+2. Say "saves" instead of "misses" for saving throws.
+3. Give the DM a one-tap answer after a skill check: "You notice something" or "Nothing".
+
+### TV watcher
+
+**Round 3, TV watcher: join screen to "The enemies flee!" (round 5).**
+
+**Bugs**
+1. Skeleton 4 missed Tansy with 12. Twelve seconds later: "Tansy is hit for 5", and she was dying. By whom, and why, after a miss? The biggest moment looked unfair.
+2. Goblin 2 saved against Sacred Flame with a natural 20, yet the card said a red "Miss", not "Saved".
+3. Dice spoil themselves: "Rolled 14" and Tansy's heart appeared while the die was still spinning.
+4. The "−5" for Goblin 2 floated over Bram's face, as if Bram was hurt.
+5. With advantage, the card covers nearly half the map, sometimes the fighters.
+6. A monster's health bar covers the name of whoever stands above it.
+
+**Understood**
+Turns, round number and "Badly hurt" are now easy to read. The map stayed large and Tansy kept her name when she fell. "Dying ♥" and "1 of 3 good" are great. The ending listed fallen, fled and standing.
+
+**Missed**
+- Five of six advantage attacks said only "the DM gave it". The other said "From behind", but Goblin 5 stood in front.
+- Someone shut the door on Goblin 3: clever, but no caption.
+- Tansy's Perception 22 led to nothing on TV.
+
+**True to D&D?**
+Mostly: Healing Word plus Mace, Help and death saves feel right. Constant unexplained advantage doesn't.
+
+**Fun: 8/10, same as round 2, but clearer**
+Tansy at 1 HP, healing herself and hitting back, was the best moment. Boring: about 100 still seconds before battle and 75 in Tansy's last turn. The enemies fled suddenly, while winning.
+
+**Top 3 changes**
+1. DM damage must name its source: "Skeleton 4 hits Tansy for 5".
+2. Hide the roll details and hearts until the die stops.
+3. Caption doors and check results.
+
+### Improvements made
+
+- **Fixed at last:** "The DM is deciding" stayed on the phone after a miss. It now goes away at once.
+- **Skill checks:** the DM picks how hard it is, or decides afterwards. The answers wait on the DM's main screen, with Success and Fails. The phone and the TV tell the result.
+- **Saving a friend:** when somebody is dying, "Save Tansy: first aid" (or the healing spell) comes first on the phone, before any plan.
+- **Weapon mastery:** Greatsword grazes for 3 on a miss, Flail saps (a hit gives the enemy's next attack disadvantage, which protects a friend), Javelin slows, Shortsword and Shortbow vex (advantage on the next attack).
+- **Reasons:** the DM can say why there is advantage before the roll: clever idea, from behind, off balance.
+- **Honest words:** "Saved" instead of "Miss" for saving throws, "too far away" or "behind something" for targets, "the DM's call" when the DM takes HP by hand.
+- **The TV:** the dice card moves to where it hides the fewest fighters. Details and hearts wait until the die stops. Doors say who shut them.
+- **The DM:** a target without a clear line is grey, and the panel shows all its buttons.
+- **Rogue, new for round 4:** Sneak Attack works by itself, and Hide is there.
+- **Also found by the checks:** a healed monster could give away a square in the dark. Fixed.

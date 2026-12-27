@@ -9,6 +9,7 @@
 //   bonus  true: a bonus action, one a turn besides the action. slow: a hit takes this many squares off the target's next move.
 //   type 'help': no damage, on an enemy next to you or on a friend who is dying.
 //   sneak  extra dice once a turn, with advantage or with a friend next to the target, never with disadvantage.
+//   graze  damage even on a miss. sap: a hit gives the target's next attack disadvantage. vex: a hit gives me advantage on my next attack against it.
 //   uses   times until a rest, or null for no limit. slot: true: a big spell; all of them share the caster's 2 spell slots.
 //   cone   everybody in S.cone() has to save. half: a save still means half the damage. react: only as an answer to an attack on you, +5 armor.
 // `color` everywhere in the messages is a number, 0 to 5: the place in S.COLORS. `dex` of a monster is a score, like `abilities`.
@@ -31,9 +32,9 @@
         abilities: abilities(17, 14, 14, 8, 10, 12), skills: ['Athletics', 'Intimidation', 'Perception', 'Survival'],
         bag: bag({ 'Chain mail': 1, Greatsword: 1, Flail: 1, Javelin: 8, "Dungeoneer's pack": 1, 'Gold piece': 4 }),
         actions: [
-          act('greatsword', 'Greatsword', 'melee', 1, { hit: 5, dmg: '2d6+3', dmgType: 'slashing', fx: 'slash', text: 'A heavy two-handed swing at someone next to you.' }),
-          act('flail', 'Flail', 'melee', 1, { hit: 5, dmg: '1d8+3', dmgType: 'bludgeoning', fx: 'smash', text: 'A crushing blow at someone next to you.' }),
-          act('javelin', 'Javelin', 'ranged', 6, { hit: 5, dmg: '1d6+3', dmgType: 'piercing', uses: 8, fx: 'arrow', text: 'Throw it up to 30 feet. Longer throws are left out.' }),
+          act('greatsword', 'Greatsword', 'melee', 1, { hit: 5, dmg: '2d6+3', dmgType: 'slashing', graze: 3, fx: 'slash', text: 'A heavy two-handed swing at someone next to you. Graze: even a miss does 3 damage.' }),
+          act('flail', 'Flail', 'melee', 1, { hit: 5, dmg: '1d8+3', dmgType: 'bludgeoning', sap: true, fx: 'smash', text: 'A crushing blow at someone next to you. Sap: a hit gives its next attack disadvantage. Good for protecting a friend.' }),
+          act('javelin', 'Javelin', 'ranged', 6, { hit: 5, dmg: '1d6+3', dmgType: 'piercing', uses: 8, slow: 2, fx: 'arrow', text: 'Throw it up to 30 feet. A hit slows the target by 2 squares. Longer throws are left out.' }),
           act('wind', 'Second Wind', 'heal', 0, { dmg: '1d10+1', uses: 2, bonus: true, fx: 'heal', text: 'Catch your breath and heal yourself. A bonus action: you can still attack.' }),
           ...basics(),
         ],
@@ -43,8 +44,8 @@
         abilities: abilities(12, 17, 14, 14, 10, 8), skills: ['Acrobatics', 'Investigation', 'Perception', 'Persuasion', 'Sleight of Hand', 'Stealth'],
         bag: bag({ 'Leather armor': 1, Shortsword: 1, Shortbow: 1, Arrow: 20, Dagger: 2, "Thieves' tools": 1, "Burglar's pack": 1, 'Gold piece': 8 }),
         actions: [
-          act('shortsword', 'Shortsword', 'melee', 1, { hit: 5, dmg: '1d6+3', dmgType: 'piercing', sneak: '1d6', fx: 'stab', text: 'A quick stab at someone next to you. Sneak Attack: 1d6 more, once a turn, when you have advantage or a friend is next to the target.' }),
-          act('shortbow', 'Shortbow', 'ranged', 16, { hit: 5, dmg: '1d6+3', dmgType: 'piercing', sneak: '1d6', fx: 'arrow', text: 'Shoot up to 80 feet. Sneak Attack works here too. Longer shots and counting arrows are left out.' }),
+          act('shortsword', 'Shortsword', 'melee', 1, { hit: 5, dmg: '1d6+3', dmgType: 'piercing', sneak: '1d6', fx: 'stab', vex: true, text: 'A quick stab at someone next to you. Vex: a hit gives you advantage on your next attack against it. Sneak Attack: 1d6 more, once a turn, when you have advantage or a friend is next to the target.' }),
+          act('shortbow', 'Shortbow', 'ranged', 16, { hit: 5, dmg: '1d6+3', dmgType: 'piercing', sneak: '1d6', fx: 'arrow', vex: true, text: 'Shoot up to 80 feet. Vex and Sneak Attack work here too. Longer shots and counting arrows are left out.' }),
           act('dagger', 'Throw dagger', 'ranged', 4, { hit: 5, dmg: '1d4+3', dmgType: 'piercing', uses: 2, sneak: '1d6', fx: 'stab', text: 'Throw it up to 20 feet. Sneak Attack works here too.' }),
           act('hide', 'Hide', 'self', 0, { fx: 'guard', text: 'Where no enemy can see you: a Stealth check of 15. Then your next attack has advantage, and attacks on you have disadvantage.' }),
           ...basics(),
