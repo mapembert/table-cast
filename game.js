@@ -358,8 +358,8 @@ class Game {
   }
   // Tell about a move. When a monster goes out of sight, only the DM hears where to.
   went(t, path) {
-    const [x, y] = path[path.length - 1], view = t.side === 'monster' && !t.hidden && !t.shown && this.heroes.length ? this.inView : null, n = view && !view.has(key(x, y)) ? path.findIndex(([a, b]) => !view.has(key(a, b))) : 0;
-    if (n > 0) { if (n > 1) this.emit({ e: 'move', id: t.id, path: path.slice(0, n) }); this.q.push({ to: 'dm', ev: { e: 'move', id: t.id, path: path.slice(n - 1) } }); } else this.emit({ e: 'move', id: t.id, path }, t);
+    const [x, y] = path[path.length - 1], view = t.side === 'monster' && !t.hidden && !t.shown && this.heroes.length ? this.inView : null, n = view && !view.has(key(x, y)) ? path.findIndex(([a, b]) => !view.has(key(a, b))) : -1;
+    if (n >= 0) { if (n > 1) this.emit({ e: 'move', id: t.id, path: path.slice(0, n) }); this.q.push({ to: 'dm', ev: { e: 'move', id: t.id, path: path.slice(Math.max(0, n - 1)) } }); } else this.emit({ e: 'move', id: t.id, path }, t);
   }
   // by: the hero at the door, or null for the DM.
   door(x, y, by) {
