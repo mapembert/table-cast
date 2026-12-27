@@ -228,7 +228,7 @@
       for (const f of floats) { const p = (t - f.t0) / f.ms; if (p < 0 || p > 1) continue; const up = calm() ? 0.5 : 0.25 + 0.6 * ease(Math.min(1, p * 1.6)); g.globalAlpha = p > 0.75 ? (1 - p) * 4 : 1; word(f.text, X(f.b.x + 0.5), Y(f.b.y + 0.35 - up), Math.max(z * 0.46, 18 * dpr), f.color); g.globalAlpha = 1; }
       floats = floats.filter((f) => t < f.t0 + f.ms);
       if (cursor && document.activeElement === canvas) { g.strokeStyle = '#fff'; g.lineWidth = Math.max(3, z * 0.07); g.setLineDash([z * 0.2, z * 0.12]); g.strokeRect(X(cursor[0]) + 2, Y(cursor[1]) + 2, z - 4, z - 4); g.setLineDash([]); }
-      if (t < until || glide) draw();
+      if (t < until || glide) draw(); else if (beats() && !beat) beat = setTimeout(() => { beat = 0; draw(); }, 50); // 20 pictures a second is enough for a slow pulse, and kind to a phone's battery
     }
     function word(text, x, y, px, color) { g.font = `800 ${px}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = px * 0.24; g.strokeStyle = 'rgba(10,11,15,.92)'; g.strokeText(text, x, y); g.fillStyle = color; g.fillText(text, x, y); }
     function area(z, X, Y) {
@@ -242,12 +242,15 @@
       const [x, y] = path[path.length - 1]; g.lineWidth = z * 0.08; g.strokeStyle = GOLD; round(g, X(x) + z * 0.1, Y(y) + z * 0.1, z * 0.8, z * 0.8, z * 0.2); g.stroke();
     }
     // Under the feet: a round disc in the player's color for a hero, a red diamond for a monster. The one whose turn it is stands on a bright square.
+    // The square keeps pulsing while it is up to whoever looks here: a player's own turn, a monster's turn for the DM, every turn on the TV.
+    let beat = 0; const beats = () => { if (!st || !st.turn || calm()) return false; if (tv) return true; if (!dm) return st.turn === me; const k = toks.get(st.turn); return !!k && k.last.side === 'monster'; };
     const active = (o) => !!st.turn && o.k.id === st.turn;
     function fade(o, t) { const k = o.k; let a = k.gone ? clamp(1 - (t - k.gone) / 400, 0, 1) : k.born ? clamp((t - k.born) / 400, 0, 1) : 1; if (o.d.hidden) a *= 0.55; return a; }
     function foot(o, z, k) { const cx = o.x + z / 2, cy = o.y + z * 0.8, rx = z * 0.43 * k, ry = z * 0.25 * k; g.beginPath(); if (o.d.side === 'hero') g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); else { g.moveTo(cx, cy - ry * 1.15); g.lineTo(cx + rx * 1.1, cy); g.lineTo(cx, cy + ry * 1.15); g.lineTo(cx - rx * 1.1, cy); g.closePath(); } }
     function base(o, z, t) {
       const d = o.d; g.globalAlpha = fade(o, t) * (d.down && d.side !== 'hero' ? 0.5 : 1); const c = d.side === 'hero' ? hexOf(d.color) : '#e0533d';
-      if (active(o)) { const p = (t - turnAt) / PULSE; if (turnAt && p < 1) { g.globalAlpha = 1 - p; g.strokeStyle = '#fff'; g.lineWidth = z * 0.07; foot(o, z, 1.1 + p * 1.1); g.stroke(); g.globalAlpha = 1; } round(g, o.x + z * 0.03, o.y + z * 0.03, z * 0.94, z * 0.94, z * 0.12); g.fillStyle = 'rgba(255,211,92,.55)'; g.fill(); g.lineWidth = Math.max(3, z * 0.09); g.strokeStyle = '#14161c'; g.stroke(); g.lineWidth = Math.max(2, z * 0.055); g.strokeStyle = '#fff'; g.stroke(); }
+      if (active(o)) { const p = (t - turnAt) / PULSE; if (turnAt && p < 1) { g.globalAlpha = 1 - p; g.strokeStyle = '#fff'; g.lineWidth = z * 0.07; foot(o, z, 1.1 + p * 1.1); g.stroke(); g.globalAlpha = 1; } round(g, o.x + z * 0.03, o.y + z * 0.03, z * 0.94, z * 0.94, z * 0.12); const q = beats() ? 0.5 - 0.5 * Math.cos((t - turnAt) / 1400 * Math.PI * 2) : 0.4; g.fillStyle = `rgba(255,211,92,${0.35 + 0.45 * q})`; g.fill(); g.lineWidth = Math.max(3, z * 0.09); g.strokeStyle = '#14161c'; g.stroke(); g.lineWidth = Math.max(2, z * 0.055); g.strokeStyle = '#fff'; g.stroke();
+        if (beats()) { const e = z * (0.03 + 0.11 * q); g.globalAlpha = 0.35 + 0.65 * q; g.lineWidth = Math.max(2, z * 0.06); g.strokeStyle = GOLD; round(g, o.x - e, o.y - e, z + 2 * e, z + 2 * e, z * 0.16); g.stroke(); g.globalAlpha = 1; } }
       g.fillStyle = 'rgba(10,11,15,.55)'; foot(o, z, 1); g.fill(); g.strokeStyle = c; g.lineWidth = Math.max(2, z * 0.07); foot(o, z, 0.94); g.stroke();
       if (d.hidden) { g.strokeStyle = '#fff'; g.lineWidth = Math.max(1.5, z * 0.035); g.setLineDash([z * 0.1, z * 0.08]); round(g, o.x + z * 0.05, o.y + z * 0.05, z * 0.9, z * 0.9, z * 0.14); g.stroke(); g.setLineDash([]); } g.globalAlpha = 1;
     }
@@ -326,7 +329,7 @@
       focus(id) { follow = id == null ? null : id; grabbed = false; if (!placed) return; if (tv) auto(); else { if (id != null) center(id); follow = null; } },
       fit() { size(); follow = null; if (!placed) return; if (tv) auto(); else look({ x: map.w / 2, y: map.h / 2, z: whole() }, 300); },
       where(id) { const t = toks.get(id), c = aim(); return t && placed ? [((t.fx + 0.5 - c.x) * c.z + W / 2) / W, ((t.fy + 0.5 - c.y) * c.z + H / 2) / H] : null; },
-      destroy() { dead = true; if (raf) cancelAnimationFrame(raf); clearTimeout(zoomT); if (ro) ro.disconnect(); removeEventListener('resize', size); for (const [n, f] of events) canvas.removeEventListener(n, f); canvas.removeEventListener('wheel', wheel); toks.clear(); sprites.clear(); if (still) still.c.width = still.c.height = 0; still = null; },
+      destroy() { dead = true; if (raf) cancelAnimationFrame(raf); clearTimeout(zoomT); clearTimeout(beat); if (ro) ro.disconnect(); removeEventListener('resize', size); for (const [n, f] of events) canvas.removeEventListener(n, f); canvas.removeEventListener('wheel', wheel); toks.clear(); sprites.clear(); if (still) still.c.width = still.c.height = 0; still = null; },
     };
   }
   const BOARD = window.BOARD = { create, STEP, IMPACT, stepTime: (n) => (n * STEP > WALK_MAX ? WALK_MAX / n : STEP) };
