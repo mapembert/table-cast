@@ -1,0 +1,43 @@
+/* The first page. Every rule starts with .splash: the page it lives in has styles of its own. Sizes are in em: one number, below, sets them all. */
+.splash { position: fixed; inset: 0; z-index: 1; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; overflow: hidden auto; padding: max(1em, env(safe-area-inset-top)) max(1.2em, env(safe-area-inset-right)) max(.6em, env(safe-area-inset-bottom)) max(1.2em, env(safe-area-inset-left)); background: #0b0914; color: #f6f1e6; font: 400 clamp(15px, min(1.5vw, 2.6vh), 44px)/1.3 'Segoe UI', system-ui, sans-serif; text-align: left; -webkit-text-size-adjust: 100%; }
+.splash * { box-sizing: border-box; margin: 0; }
+.splash .splash-scene { position: absolute; top: 0; left: 0; display: block; image-rendering: pixelated; pointer-events: none; }
+.splash .splash-back { position: absolute; inset: 0; overflow: hidden; }
+.splash > :not(.splash-back) { position: relative; flex: none; }
+.splash .splash-title { line-height: 0; font-size: 1em; } .splash .splash-title canvas { image-rendering: pixelated; display: block; }
+.splash > .splash-stage { flex: 1 1 0; min-height: 0; width: 100%; }
+.splash .splash-ways { display: grid; grid-template-columns: 2fr 1fr; gap: 1em; width: 100%; max-width: 74em; }
+.splash section { display: flex; flex-direction: column; min-width: 0; } .splash .splash-links { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 1em; }
+.splash .splash-say { align-self: flex-start; font: 700 1.15em/1.2 Georgia, serif; color: #ffe08a; background: #15111f; padding: .3em .7em .35em; border-radius: .4em .4em 0 0; margin-left: .6em; }
+.splash .splash-card { display: flex; align-items: center; gap: .9em; width: 100%; min-height: 44px; padding: .9em 1em; border: 3px solid #6f6787; border-radius: .6em; background: #1d1829; color: #f6f1e6; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.splash .splash-words { display: block; min-width: 0; } .splash .splash-words b { display: block; font: 700 1.45em/1.15 Georgia, serif; color: inherit; } .splash .splash-words span { display: block; color: #d6d0de; margin-top: .25em; max-width: none; text-wrap: balance; }
+.splash .splash-icon { flex: none; width: 3.4em; height: 3.4em; image-rendering: pixelated; }
+.splash a.splash-card:first-child { background: #ffcb52; border-color: #fff0b8; color: #1a1220; } .splash a.splash-card:first-child .splash-words span { color: #35263a; }
+.splash a.splash-card:hover { border-color: #ffffff; }
+.splash .splash-form { flex: 1; flex-direction: column; align-items: stretch; justify-content: center; gap: .6em; } .splash .splash-top { display: flex; align-items: center; gap: .8em; }
+.splash .splash-form .splash-icon { width: 2.6em; height: 2.6em; }
+.splash .splash-row { display: flex; gap: .5em; }
+.splash .splash-code { flex: 1 1 0; width: 0; min-height: 48px; padding: 0 0 0 .3em; border: 3px solid #a49cb8; border-radius: .3em; background: #0b0914; color: #ffffff; font: 700 max(26px, 1.6em)/1.2 Consolas, ui-monospace, monospace; letter-spacing: .3em; text-align: center; } .splash .splash-code::placeholder { color: #8f87a6; opacity: 1; }
+.splash .splash-go { flex: none; min-height: 48px; min-width: 4.4em; padding: 0 1em; border: 3px solid #fff0b8; border-radius: .5em; background: #ffcb52; color: #1a1220; font: 700 1.1em/1.2 'Segoe UI', system-ui, sans-serif; cursor: pointer; touch-action: manipulation; }
+.splash .splash-msg { color: #ffb0a8; font-weight: 700; max-width: none; } .splash .splash-msg:empty { display: none; }
+.splash .splash-card:focus-visible, .splash .splash-code:focus-visible, .splash .splash-go:focus-visible { outline: max(4px, .22em) solid #7fe0ff; outline-offset: 3px; }
+.splash .splash-credit { width: 100%; max-width: 104em; margin-top: .7em; padding: .3em .6em; border-radius: .4em; background: #0b0914; color: #bdb7c8; font-size: max(10px, .6em); line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
+
+/* A phone held upright: joining first, everything in one column. */
+@media (max-width: 699px) {
+  .splash { font-size: 15px; padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); padding-top: max(10px, env(safe-area-inset-top)); }
+  .splash .splash-ways { grid-template-columns: 1fr; gap: 8px; max-width: 460px; } .splash .splash-links { gap: 8px; } .splash .splash-join .splash-say { display: none; }
+  .splash .splash-start .splash-say { font-size: 1.05em; margin-left: 0; padding: .1em .5em .3em; border-radius: .4em; }
+  .splash .splash-card { padding: 8px 10px; gap: 10px; } .splash .splash-words b { font-size: 1.15em; } .splash .splash-words span { margin-top: 2px; line-height: 1.25; }
+  .splash .splash-links .splash-card { flex-direction: column; align-items: flex-start; gap: 5px; } .splash .splash-links .splash-icon { width: 32px; height: 32px; }
+  .splash .splash-form { border-color: #ffcb52; } .splash .splash-form .splash-words b { font-size: 1.45em; }
+  .splash a.splash-card:first-child { background: #1d1829; border-color: #6f6787; color: #f6f1e6; } .splash a.splash-card:first-child .splash-words span { color: #d6d0de; }
+}
+@media (max-width: 699px) and (max-height: 640px) { .splash { font-size: 14px; } .splash .splash-links .splash-icon { display: none; } .splash .splash-form { gap: 6px; } .splash .splash-credit { margin-top: 6px; padding: 2px; } }
+@media (max-width: 699px) and (min-height: 760px) { .splash { font-size: 16px; } .splash .splash-links .splash-icon { width: 48px; height: 48px; } .splash .splash-card { padding: 12px; } }
+/* A phone held sideways: the same row as a wide screen, but joining first and smaller. */
+@media (min-width: 700px) and (max-height: 500px) {
+  .splash { font-size: 14px; padding-top: 8px; } .splash .splash-ways { grid-template-columns: 1fr 1.5fr; gap: 10px; } .splash .splash-links { gap: 10px; } .splash .splash-card { padding: 7px 10px; gap: 9px; } .splash .splash-say { font-size: 1em; }
+  .splash .splash-words b { font-size: 1.2em; } .splash .splash-words span { line-height: 1.2; } .splash .splash-icon { width: 32px; height: 32px; } .splash .splash-form .splash-icon { width: 32px; height: 32px; } .splash .splash-form { gap: 5px; border-color: #ffcb52; } .splash .splash-credit { margin-top: 5px; }
+  .splash a.splash-card:first-child { background: #1d1829; border-color: #6f6787; color: #f6f1e6; } .splash a.splash-card:first-child .splash-words span { color: #d6d0de; }
+}

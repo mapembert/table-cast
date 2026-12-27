@@ -1,0 +1,100 @@
+// Table Cast: characters, monsters and small facts that the server and every page share.
+// Browser: global `S`. Node: require('./public/shared.js'). Frozen: copy before you change anything.
+//
+// How to read an ACTION: { key, name, type, range, hit, save, dmg, dmgType, uses, fx, text }
+//   type   'melee' | 'ranged' | 'spell': against an enemy. 'heal': dmg is the hit points given back. 'self': on yourself, no target.
+//   range  in squares. 1 = next to you (diagonals too), 0 = only yourself.
+//   hit    added to a d20 against the target's armor. save: the target rolls instead, d20 + its modifier, and must reach dc to
+//          avoid ALL damage. hit and save both null on an attack: it never misses.
+//   uses   times until a rest, or null for no limit. A level 1 caster has 2 spell slots: here each big spell has one use of its own.
+// `color` everywhere in the messages is a number, 0 to 5: the place in S.COLORS. `dex` of a monster is a score, like `abilities`.
+(function (root) {
+  'use strict';
+  const act = (key, name, type, range, o) => ({ key, name, type, range, hit: null, save: null, dmg: null, dmgType: null, uses: null, ...o });
+  const dodge = () => act('dodge', 'Dodge', 'self', 0, { fx: 'guard', text: 'Attacks against you have disadvantage until your next turn starts.' });
+  const abilities = (str, dex, con, int, wis, cha) => ({ str, dex, con, int, wis, cha });
+  const bag = (o) => Object.entries(o).map(([name, n]) => ({ name, n }));
+
+  const S = {
+    // Level 1, proficiency bonus +2, SRD 5.2.1 standard scores and starting gear, with a background's +2 and +1 added.
+    CLASSES: {
+      fighter: {
+        name: 'Fighter', role: 'Tough front line', hp: 12, ac: 17 /* chain mail 16, Defense style 1 */, speed: 6,
+        abilities: abilities(17, 14, 14, 8, 10, 12), skills: ['Athletics', 'Intimidation', 'Perception', 'Survival'],
+        bag: bag({ 'Chain mail': 1, Greatsword: 1, Flail: 1, Javelin: 8, "Dungeoneer's pack": 1, 'Gold piece': 4 }),
+        actions: [
+          act('greatsword', 'Greatsword', 'melee', 1, { hit: 5, dmg: '2d6+3', dmgType: 'slashing', fx: 'slash', text: 'A heavy two-handed swing at someone next to you.' }),
+          act('flail', 'Flail', 'melee', 1, { hit: 5, dmg: '1d8+3', dmgType: 'bludgeoning', fx: 'smash', text: 'A crushing blow at someone next to you.' }),
+          act('javelin', 'Javelin', 'ranged', 6, { hit: 5, dmg: '1d6+3', dmgType: 'piercing', uses: 8, fx: 'arrow', text: 'Throw it up to 30 feet. Longer throws are left out.' }),
+          act('wind', 'Second Wind', 'heal', 0, { dmg: '1d10+1', uses: 2, fx: 'heal', text: 'Catch your breath and heal yourself. Simplified: it takes your action.' }),
+          dodge(),
+        ],
+      },
+      rogue: {
+        name: 'Rogue', role: 'Quick and sneaky', hp: 10, ac: 14 /* leather 11, Dex 3 */, speed: 6,
+        abilities: abilities(12, 17, 14, 14, 10, 8), skills: ['Acrobatics', 'Investigation', 'Perception', 'Persuasion', 'Sleight of Hand', 'Stealth'],
+        bag: bag({ 'Leather armor': 1, Shortsword: 1, Shortbow: 1, Arrow: 20, Dagger: 2, "Thieves' tools": 1, "Burglar's pack": 1, 'Gold piece': 8 }),
+        actions: [
+          act('shortsword', 'Shortsword', 'melee', 1, { hit: 5, dmg: '1d6+3', dmgType: 'piercing', fx: 'stab', text: 'A quick stab at someone next to you.' }),
+          act('sneak', 'Sneak Attack', 'melee', 1, { hit: 5, dmg: '2d6+3', dmgType: 'piercing', fx: 'stab', text: 'Shortsword with 1d6 extra. Only when a friend is next to your target. Simplified: the DM checks this.' }),
+          act('shortbow', 'Shortbow', 'ranged', 16, { hit: 5, dmg: '1d6+3', dmgType: 'piercing', fx: 'arrow', text: 'Shoot up to 80 feet. Longer shots and counting arrows are left out.' }),
+          act('dagger', 'Throw dagger', 'ranged', 4, { hit: 5, dmg: '1d4+3', dmgType: 'piercing', uses: 2, fx: 'stab', text: 'Throw it up to 20 feet. Longer throws are left out.' }),
+          dodge(),
+        ],
+      },
+      wizard: {
+        name: 'Wizard', role: 'Powerful but fragile', hp: 8, ac: 14 /* Mage Armor 13, Dex 1: cast this morning, slot back with Arcane Recovery */, speed: 6,
+        abilities: abilities(8, 12, 14, 17, 14, 10), skills: ['Arcana', 'History', 'Insight', 'Investigation'],
+        bag: bag({ 'Quarterstaff (focus)': 1, Dagger: 2, Robe: 1, Spellbook: 1, "Scholar's pack": 1, 'Gold piece': 5 }),
+        actions: [
+          act('firebolt', 'Fire Bolt', 'spell', 24, { hit: 5, dmg: '1d10', dmgType: 'fire', fx: 'fire', text: 'Hurl a streak of fire up to 120 feet.' }),
+          act('frost', 'Ray of Frost', 'spell', 12, { hit: 5, dmg: '1d8', dmgType: 'cold', fx: 'frost', text: 'A freezing beam, up to 60 feet. Simplified: it does not slow the target.' }),
+          act('missile', 'Magic Missile', 'spell', 24, { dmg: '3d4+3', dmgType: 'force', uses: 1, fx: 'magic', text: 'Three darts that never miss, up to 120 feet. Simplified: all three hit one target.' }),
+          act('hands', 'Burning Hands', 'spell', 3, { save: { stat: 'dex', dc: 13 }, dmg: '3d6', dmgType: 'fire', uses: 1, fx: 'fire', text: 'A sheet of flame, up to 15 feet. Simplified: one target, and no damage if it saves.' }),
+          act('dagger', 'Dagger', 'melee', 1, { hit: 3, dmg: '1d4+1', dmgType: 'piercing', fx: 'stab', text: 'For when someone gets too close.' }),
+        ],
+      },
+      cleric: {
+        name: 'Cleric', role: 'Heals and protects', hp: 9, ac: 14 /* chain shirt 13, Dex -1, shield 2 */, speed: 6,
+        abilities: abilities(14, 8, 13, 10, 17, 13), skills: ['Insight', 'Medicine', 'Persuasion', 'Religion'],
+        bag: bag({ 'Chain shirt': 1, Shield: 1, Mace: 1, 'Holy symbol': 1, "Priest's pack": 1, 'Gold piece': 7 }),
+        actions: [
+          act('mace', 'Mace', 'melee', 1, { hit: 4, dmg: '1d6+2', dmgType: 'bludgeoning', fx: 'smash', text: 'A solid hit on someone next to you.' }),
+          act('flame', 'Sacred Flame', 'spell', 12, { save: { stat: 'dex', dc: 13 }, dmg: '1d8', dmgType: 'radiant', fx: 'holy', text: 'Holy fire falls on a target up to 60 feet away. No damage if it saves.' }),
+          act('bolt', 'Guiding Bolt', 'spell', 24, { hit: 5, dmg: '4d6', dmgType: 'radiant', uses: 1, fx: 'holy', text: 'A bolt of light, up to 120 feet. Simplified: it does not help the next attack.' }),
+          act('cure', 'Cure Wounds', 'heal', 1, { dmg: '2d8+3', uses: 1, fx: 'heal', text: 'Heal yourself or a friend next to you.' }),
+          dodge(),
+        ],
+      },
+    },
+
+    // Left out for now: Nimble Escape and extra damage with advantage (goblin), weak to bludgeoning (skeleton).
+    MONSTERS: {
+      goblin: { name: 'Goblin', hp: 10, ac: 15, speed: 6, dex: 15, actions: [
+        act('scimitar', 'Scimitar', 'melee', 1, { hit: 4, dmg: '1d6+2', dmgType: 'slashing', fx: 'slash', text: 'A curved blade.' }),
+        act('shortbow', 'Shortbow', 'ranged', 16, { hit: 4, dmg: '1d6+2', dmgType: 'piercing', fx: 'arrow', text: 'Up to 80 feet.' })] },
+      skeleton: { name: 'Skeleton', hp: 13, ac: 14, speed: 6, dex: 16, actions: [
+        act('shortsword', 'Shortsword', 'melee', 1, { hit: 5, dmg: '1d6+3', dmgType: 'piercing', fx: 'stab', text: 'A rusty stab.' }),
+        act('shortbow', 'Shortbow', 'ranged', 16, { hit: 5, dmg: '1d6+3', dmgType: 'piercing', fx: 'arrow', text: 'Up to 80 feet.' })] },
+      ogre: { name: 'Ogre', hp: 68, ac: 11, speed: 8, dex: 8, actions: [
+        act('greatclub', 'Greatclub', 'melee', 1, { hit: 6, dmg: '2d8+4', dmgType: 'bludgeoning', fx: 'smash', text: 'A tree trunk with a grip.' }),
+        act('javelin', 'Javelin', 'ranged', 6, { hit: 6, dmg: '2d6+4', dmgType: 'piercing', uses: 3, fx: 'arrow', text: 'Up to 30 feet.' })] },
+    },
+
+    ABILITIES: { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' }, // in sheet order
+    // Every skill and the ability it uses. A hero adds PROF to the skills in their class's list.
+    SKILLS: { Acrobatics: 'dex', 'Animal Handling': 'wis', Arcana: 'int', Athletics: 'str', Deception: 'cha', History: 'int', Insight: 'wis', Intimidation: 'cha', Investigation: 'int',
+      Medicine: 'wis', Nature: 'int', Perception: 'wis', Performance: 'cha', Persuasion: 'cha', Religion: 'int', 'Sleight of Hand': 'dex', Stealth: 'dex', Survival: 'wis' },
+    PROF: 2,
+    FX: ['slash', 'stab', 'smash', 'arrow', 'fire', 'frost', 'magic', 'holy', 'heal', 'guard'],
+    MOD: (score) => Math.floor((score - 10) / 2),
+    FEET: 5,
+    // Light enough to read as text on a dark background.
+    COLORS: [{ name: 'Red', hex: '#ff6b6b' }, { name: 'Blue', hex: '#5aa9ff' }, { name: 'Gold', hex: '#ffc93c' }, { name: 'Green', hex: '#4fd18b' }, { name: 'Purple', hex: '#c08bff' }, { name: 'White', hex: '#eef2f7' }],
+    // The exact statement that SRD 5.2.1 asks for on its first page. Do not reword it or add other credits to Wizards.
+    CREDIT: 'This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.',
+  };
+  const freeze = (o) => { if (o && typeof o === 'object') Object.values(Object.freeze(o)).forEach(freeze); return o; };
+  freeze(S);
+  if (typeof module === 'object' && module.exports) module.exports = S; else root.S = S;
+})(typeof globalThis === 'object' ? globalThis : this);

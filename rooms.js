@@ -1,0 +1,299 @@
+'use strict';
+// Rooms: codes, seats, the DM key, reconnect, saves and the WebSocket. The rules live in game.js; messages are in docs/PROTOCOL.md.
+const crypto = require('crypto'), fs = require('fs'), path = require('path');
+const { WebSocketServer } = require('ws');
+const S = require('./public/shared.js');
+
+const DAY = 86400000;
+// Times in ms. Tests change these two with TC_TIMES='{"ping":300}' and TC_MAX='{"rooms":3}'.
+const T = { tick: 100, save: 500, ping: 8000, keep: 30 * DAY, ...JSON.parse(process.env.TC_TIMES || '{}') };
+const MAX = { heroes: 6, tvs: 4, rooms: 500, sockets: 40, total: 1000, bytes: 4096, burst: 40, perSec: 15, floods: 200, name: 16,
+  wrong: 8, wrongMs: 60000, wrongIp: 40, wrongIpMs: 600000, hosts: 20, ...JSON.parse(process.env.TC_MAX || '{}') };
+const MAP = 'crypt';
+const DIR = path.join(process.env.TC_DATA || path.join(__dirname, 'data'), 'rooms');
+const URL_FILE = process.env.TC_URL_FILE || path.join(__dirname, 'logs', 'public-url.txt');
+const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no I, L, O, 0 or 1: they look alike
+
+const loadGame = () => require(process.env.TC_GAME ? path.resolve(process.env.TC_GAME) : './game.js').Game; // tests can put in another one
+const newTok = () => crypto.randomBytes(16).toString('hex');
+const isStr = (v, re) => typeof v === 'string' && re.test(v);
+const isColor = (c) => Number.isInteger(c) && c >= 0 && c < S.COLORS.length;
+const isClass = (c) => typeof c === 'string' && Object.hasOwn(S.CLASSES, c);
+// Letters of any language, but nothing invisible. '' when nothing is left.
+const cleanName = (v) => (typeof v === 'string' ? [...v.replace(/[\p{C}\p{Z}\s]+/gu, ' ').trim()].slice(0, MAX.name).join('').trim() : '');
+
+// The launcher writes the Cloudflare address to a file. Read at most every 2 s.
+let urlSeen = null, urlAt = 0, lanBase = () => null;
+function publicUrl() {
+  if (Date.now() - urlAt > 2000) {
+    urlAt = Date.now(); urlSeen = null;
+    try { const s = fs.readFileSync(URL_FILE, 'utf8').replace(/^\uFEFF/, '').trim(); if (/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(s)) urlSeen = s; } catch { /* no tunnel */ }
+  }
+  return urlSeen;
+}
+
+const rooms = new Map(); // code -> Room
+const tokens = new Map(); // secret token -> { room, p }
+const keys = new Map(); // DM key -> Room
+const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(typeof o === 'string' ? o : JSON.stringify(o)); };
+
+// Somebody with a seat, p: { role: 'hero'|'dm'|'tv', id, tok, ws, sent } and for heroes name, cls, color.
+class Room {
+  constructor(code) { Object.assign(this, { code, key: null, dm: null, tvs: [], heroes: [], nextId: 1, used: Date.now(), game: null, good: null, fails: 0, failAt: 0, timer: null, seen: '' }); this.newKey(); }
+
+  get people() { return [...this.heroes, ...(this.dm ? [this.dm] : []), ...this.tvs]; }
+  get busy() { return this.people.some((p) => p.ws); }
+  newKey() { if (this.key) keys.delete(this.key); do this.key = Array.from({ length: 6 }, () => LETTERS[crypto.randomInt(LETTERS.length)]).join(''); while (keys.has(this.key)); keys.set(this.key, this); }
+
+  // ---- seats ----
+  sit(p, ws) {
+    p.tok = newTok(); tokens.set(p.tok, { room: this, p });
+    if (p.role === 'hero') this.heroes.push(p); else if (p.role === 'dm') this.dm = p; else this.tvs.push(p);
+    this.seat(p, ws);
+  }
+  seat(p, ws) {
+    p.ws = ws; p.sent = ''; ws.seat = { room: this, p };
+    send(ws, { t: 'you', role: p.role, id: p.id, code: this.code, tok: p.tok, ...(p.role === 'dm' ? { key: this.key } : {}) });
+    this.changed(); this.deliver();
+  }
+  // bye: the page is told that its seat is gone. It may ask for another one on the same line.
+  unseat(p, bye = true) {
+    tokens.delete(p.tok); const ws = p.ws; p.ws = null; if (ws) { ws.seat = null; if (bye) send(ws, { t: 'bye' }); }
+    this.heroes = this.heroes.filter((x) => x !== p); this.tvs = this.tvs.filter((x) => x !== p); if (this.dm === p) this.dm = null;
+  }
+  join(ws, m) {
+    if (this.heroes.length >= MAX.heroes) return 'full';
+    const name = cleanName(m.name);
+    if (!name || this.heroes.some((h) => h.name.toLowerCase() === name.toLowerCase())) return 'name';
+    if (!isClass(m.cls) || !isColor(m.color)) return 'bad';
+    if (this.heroes.some((h) => h.color === m.color)) return 'taken';
+    const p = { role: 'hero', id: 'h' + this.nextId++, name, cls: m.cls, color: m.color };
+    // If the rules refuse this hero, nobody gets a seat that does not work.
+    if (!this.play((g) => { g.addHero(p.id, { name, cls: p.cls, color: p.color }); return true; })) return 'bad';
+    this.sit(p, ws); return null;
+  }
+  watch(ws) {
+    if (this.tvs.filter((p) => p.ws).length >= MAX.tvs) return 'full';
+    while (this.tvs.length >= MAX.tvs) this.unseat(this.tvs.find((p) => !p.ws)); // a TV that went away makes room
+    this.sit({ role: 'tv', id: null }, ws); return null;
+  }
+  takeDm(ws, withKey) {
+    if (this.dm) { if (!withKey) return 'taken'; this.unseat(this.dm); } else if (!withKey) this.newKey(); // a new DM: an old invite no longer opens this seat
+    this.sit({ role: 'dm', id: 'dm' }, ws); return null;
+  }
+  leave(p) {
+    this.unseat(p);
+    if (p.role === 'hero') { this.play((g) => g.removeHero(p.id)); this.deliver(); }
+    this.changed();
+  }
+  lost(p) { p.ws = null; this.changed(); }
+  back(p, ws) {
+    if (p.ws) { const old = p.ws; old.seat = null; old.close(4000, 'opened again'); } // the same device on a newer page: the old page must not come back
+    this.seat(p, ws);
+  }
+
+  // ---- who is here ----
+  view(ws) {
+    const base = ws.cf ? null : publicUrl() || (ws.home ? lanBase() : null);
+    return { t: 'room', code: this.code, base, dm: !!this.dm, dmAway: !!this.dm && !this.dm.ws, heroes: this.heroes.map(({ id, name, cls, color, ws: w }) => ({ id, name, cls, color, away: !w })), tvs: this.tvs.filter((p) => p.ws).length };
+  }
+  changed() { this.used = Date.now(); this.tell(); this.save(); }
+  tell() { for (const p of this.people) if (p.ws) { p.base = publicUrl(); send(p.ws, this.view(p.ws)); } }
+
+  // ---- the game: every call goes through play(), so a mistake in the rules can never stop the server ----
+  play(fn) {
+    if (!this.game && !this.start()) return undefined;
+    try { return fn(this.game); } catch (e) { this.broke(e); return undefined; }
+  }
+  start() {
+    try {
+      const g = new (loadGame())({ map: MAP, rand: Math.random, now: Date.now() });
+      for (const h of this.heroes) g.addHero(h.id, { name: h.name, cls: h.cls, color: h.color });
+      this.game = g; return true;
+    } catch (e) { this.oops('The game does not start', e); this.game = null; return false; }
+  }
+  oops(what, e) { if (this.fails < 5) console.error(`Room ${this.code}: ${what}:`, e && e.stack); }
+  // Go back to the last state that worked; if that fails too, a new game with the same heroes.
+  broke(e) {
+    const now = Date.now(); if (now - this.failAt > 60000) this.fails = 0; this.failAt = now;
+    this.oops('The rules made a mistake', e); this.fails++; this.game = null;
+    if (this.good && this.fails <= 3) try { this.game = this.revive(JSON.parse(this.good.game), this.good.heroes); } catch (e2) { this.oops('The last good state does not load', e2); this.game = null; }
+    if (!this.game && this.fails <= 5) this.start(); // after that it rests until somebody does something
+  }
+  revive(o, had) {
+    const g = loadGame().load(o, { rand: Math.random, now: Date.now() });
+    for (const h of this.heroes) if (!had.includes(h.id)) g.addHero(h.id, { name: h.name, cls: h.cls, color: h.color });
+    for (const id of had) if (!this.heroes.some((h) => h.id === id)) g.removeHero(id);
+    return g;
+  }
+  act(who, m) { const { t, ...msg } = m, code = this.play((g) => g.act(who, msg, Date.now()) || null); this.deliver(); this.save(); return code === undefined ? 'bad' : code; }
+  // First the events, then the new state, to everybody whose own view changed.
+  deliver(list = (this.game && this.play((g) => g.drain())) || []) {
+    for (const x of list) { const s = JSON.stringify({ t: 'ev', ev: x.ev }); for (const p of this.people) if (x.to == null || p.id === x.to) send(p.ws, s); }
+    if (!this.game) return;
+    for (const p of this.people) {
+      if (!p.ws) continue;
+      const v = this.play((g) => JSON.stringify({ t: 's', ...g.view(p.id) })); if (!v || v === p.sent) continue;
+      p.sent = v; send(p.ws, v);
+    }
+  }
+  tick(now) {
+    if (!this.game || !this.busy || (this.fails > 5 && now - this.failAt < 60000)) return;
+    const list = this.play((g) => { g.tick(now); return g.drain(); }) || [];
+    const seen = this.play((g) => JSON.stringify(g.view('dm'))); if (seen === undefined || (seen === this.seen && !list.length)) return;
+    this.seen = seen; this.deliver(list); this.save();
+  }
+
+  // ---- saves ----
+  get file() { return path.join(DIR, this.code + '.json'); }
+  save(wait = T.save) { if (!this.timer) this.timer = setTimeout(() => this.write(), wait); }
+  write() {
+    clearTimeout(this.timer); this.timer = null; if (rooms.get(this.code) !== this) return;
+    const game = this.play((g) => JSON.stringify(g.save())); if (game) this.good = { game, heroes: this.heroes.map((h) => h.id) };
+    const o = { v: 1, code: this.code, key: this.key, used: this.used, nextId: this.nextId, dm: this.dm && this.dm.tok, tvs: this.tvs.map((p) => p.tok), heroes: this.heroes.map(({ id, name, cls, color, tok }) => ({ id, name, cls, color, tok })) };
+    try {
+      fs.mkdirSync(DIR, { recursive: true });
+      fs.writeFileSync(this.file + '.tmp', JSON.stringify({ ...o, game: this.good ? { heroes: this.good.heroes, state: JSON.parse(this.good.game) } : null }));
+      fs.renameSync(this.file + '.tmp', this.file); // a hard stop can never leave half a file
+    } catch (e) { console.error(`Room ${this.code} is not saved:`, e.message); this.save(5000); }
+  }
+  drop() {
+    for (const p of this.people) this.unseat(p);
+    clearTimeout(this.timer); rooms.delete(this.code); keys.delete(this.key); try { fs.rmSync(this.file, { force: true }); } catch { /* tried again at the next start */ }
+  }
+  static read(file) {
+    const o = JSON.parse(fs.readFileSync(path.join(DIR, file), 'utf8')), tok = /^[0-9a-f]{32}$/, no = () => { throw new Error('not a room'); };
+    if (!o || o.v !== 1 || o.code + '.json' !== file || !isStr(o.key, /^[A-Z0-9]{6}$/) || keys.has(o.key) || !Number.isFinite(o.used) || !Number.isSafeInteger(o.nextId) || !Array.isArray(o.tvs) || !Array.isArray(o.heroes)) no();
+    if (o.heroes.length > MAX.heroes || o.tvs.length > MAX.tvs || (o.dm !== null && !isStr(o.dm, tok)) || !o.tvs.every((t) => isStr(t, tok))) no();
+    if (!o.heroes.every((h) => h && isStr(h.id, /^h\d+$/) && +h.id.slice(1) < o.nextId && isStr(h.tok, tok) && cleanName(h.name) === h.name && h.name && isClass(h.cls) && isColor(h.color))) no();
+    const all = [o.dm, ...o.tvs, ...o.heroes.map((h) => h.tok)].filter(Boolean); if (new Set(all).size !== all.length || all.some((t) => tokens.has(t))) no();
+    const r = new Room(o.code); keys.delete(r.key); keys.set(o.key, r);
+    Object.assign(r, { key: o.key, used: o.used, nextId: o.nextId, dm: o.dm && { role: 'dm', id: 'dm', tok: o.dm, ws: null }, tvs: o.tvs.map((t) => ({ role: 'tv', id: null, tok: t, ws: null })), heroes: o.heroes.map(({ id, name, cls, color, tok: t }) => ({ role: 'hero', id, name, cls, color, tok: t, ws: null })) });
+    for (const p of r.people) tokens.set(p.tok, { room: r, p });
+    if (o.game) try { r.game = r.revive(o.game.state, o.game.heroes); r.good = { game: JSON.stringify(o.game.state), heroes: o.game.heroes }; } catch (e) {
+      console.error(`Room ${r.code}: the saved game does not load, so it starts again with the same heroes (copy in ${file}.bad):`, e && e.message); r.game = null;
+      try { fs.copyFileSync(path.join(DIR, file), path.join(DIR, file + '.bad')); } catch { /* only a copy */ }
+    }
+    return r;
+  }
+}
+
+function loadAll() {
+  let files = []; try { files = fs.readdirSync(DIR); } catch { return; } // nothing saved yet
+  for (const f of files) {
+    if (!/^\d{4}\.json$/.test(f)) continue;
+    try { const r = Room.read(f); rooms.set(r.code, r); } catch (e) {
+      console.error(`Skipped a damaged save, ${f}:`, e.message); try { fs.renameSync(path.join(DIR, f), path.join(DIR, f + '.bad')); } catch { /* still skipped */ }
+    }
+  }
+  if (rooms.size) console.log(`${rooms.size} saved room${rooms.size > 1 ? 's' : ''}`);
+}
+
+// ---------------- safety ----------------
+const socketIps = new Map(), wrongIps = new Map(), hostIps = new Map(); // address -> open sockets, address -> { n, at } twice. In memory only.
+// Through the tunnel every visitor looks like this PC, so use the address Cloudflare gives. One home has a whole IPv6 /64, so that counts as one.
+function addressOf(req) {
+  const a = String(req.socket.remoteAddress || ''), cf = req.headers['cf-connecting-ip'], ip = (/^(::1$|(::ffff:)?127\.)/.test(a) && cf ? String(cf) : a).replace(/^::ffff:/i, '').slice(0, 60).toLowerCase();
+  if (!ip.includes(':')) return ip;
+  const [l, r] = ip.split('::'), head = l ? l.split(':') : [], tail = r ? r.split(':') : [];
+  return [...head, ...Array(r === undefined ? 0 : Math.max(0, 8 - head.length - tail.length)).fill('0'), ...tail].slice(0, 4).join(':');
+}
+const under = (r, max, ms) => { if (r.n && Date.now() - r.at > ms) r.n = 0; return r.n < max; };
+const count = (r) => { if (!r.n) r.at = Date.now(); r.n++; };
+const recOf = (map, ip) => { let r = map.get(ip); if (!r) map.set(ip, r = { n: 0, at: 0 }); return r; };
+const mayGuess = (ws) => under(ws.wrong, MAX.wrong, MAX.wrongMs) && under(recOf(wrongIps, ws.ip), MAX.wrongIp, MAX.wrongIpMs);
+const guessedWrong = (ws) => { count(ws.wrong); count(recOf(wrongIps, ws.ip)); };
+// A bucket of messages that refills: true if this one may pass.
+function allowed(ws) {
+  const now = Date.now();
+  ws.bucket = Math.min(MAX.burst, ws.bucket + (now - ws.bucketAt) / 1000 * MAX.perSec); ws.bucketAt = now;
+  if (ws.bucket >= 1) { ws.bucket--; ws.slow = false; return true; }
+  if (!ws.slow) { ws.slow = true; send(ws, { t: 'err', code: 'slow' }); }
+  if (++ws.floods > MAX.floods) ws.terminate();
+  return false;
+}
+
+// ---------------- messages ----------------
+function host(ws, as) {
+  if (as !== 'dm' && as !== 'tv') return 'bad';
+  const made = recOf(hostIps, ws.ip); if (!under(made, MAX.hosts, MAX.wrongIpMs)) return 'slow';
+  if (rooms.size >= MAX.rooms) { // rooms without heroes that nobody looks at go first
+    const old = [...rooms.values()].filter((r) => !r.busy && !r.heroes.length).sort((a, b) => a.used - b.used)[0];
+    if (!old) return 'full'; old.drop();
+  }
+  count(made);
+  let code; do code = String(crypto.randomInt(1000, 10000)); while (rooms.has(code));
+  const room = new Room(code); rooms.set(code, room); room.start();
+  return as === 'dm' ? room.takeDm(ws, true) : room.watch(ws);
+}
+function onMessage(ws, m) {
+  if (m.t === 'hi') return send(ws, { t: 'hi' }); // net.js asks if the line is still alive
+  const code = answer(ws, m); if (code) send(ws, { t: 'err', code });
+}
+function answer(ws, m) { // returns an error code or nothing
+  if (ws.seat) {
+    const { room, p } = ws.seat;
+    if (m.t === 'leave') return void room.leave(p);
+    if (m.t === 'act') return p.role === 'tv' || typeof m.a !== 'string' ? 'bad' : room.act(p.id, m); // a TV only looks
+    if (m.t === 'kick') { const h = p.role === 'dm' && room.heroes.find((x) => x.id === m.id); return h ? void room.leave(h) : 'bad'; }
+    return 'bad';
+  }
+  if (m.t === 'host') return host(ws, m.as);
+  if (m.t === 'back') { const s = typeof m.tok === 'string' && tokens.get(m.tok); return s ? void s.room.back(s.p, ws) : 'room'; }
+  if (!['watch', 'peek', 'join', 'dm'].includes(m.t)) return m.t === 'leave' ? undefined : 'bad';
+  if (!mayGuess(ws)) return 'slow'; // even for a right code, so guessing on is useless
+  if (m.t === 'dm' && m.key !== undefined) {
+    const room = typeof m.key === 'string' && keys.get(m.key.trim().toUpperCase()); if (!room) { guessedWrong(ws); return 'key'; }
+    return room.takeDm(ws, true);
+  }
+  const code = typeof m.code === 'string' || typeof m.code === 'number' ? String(m.code).trim().slice(0, 8) : '', room = rooms.get(code);
+  if (!room) { guessedWrong(ws); return m.t === 'peek' ? void send(ws, { t: 'peek', code, ok: false, colors: [], cls: [] }) : 'room'; }
+  if (m.t === 'peek') return void send(ws, { t: 'peek', code, ok: true, colors: room.heroes.map((h) => h.color), cls: room.heroes.map((h) => h.cls) });
+  if (m.t === 'watch') return room.watch(ws);
+  return m.t === 'join' ? room.join(ws, m) : room.takeDm(ws, false);
+}
+
+// ---------------- the socket ----------------
+// lan(): this PC's address on the home network, like http://192.168.0.5:3700, or null.
+// Returns { close() }: saves every room at once, then lets all pages go.
+function attach(server, { lan } = {}) {
+  if (lan) lanBase = lan;
+  loadAll();
+  const wss = new WebSocketServer({ server, maxPayload: MAX.bytes });
+  wss.on('error', () => {}); // server.js handles the web server's errors
+  wss.on('connection', (ws, req) => {
+    ws.on('error', () => {}); // too-big or broken messages: ws closes the socket itself
+    ws.ip = addressOf(req); ws.seat = null; ws.alive = true;
+    const open = (socketIps.get(ws.ip) || 0) + 1; socketIps.set(ws.ip, open);
+    ws.on('close', () => {
+      const n = socketIps.get(ws.ip) - 1; if (n > 0) socketIps.set(ws.ip, n); else socketIps.delete(ws.ip);
+      if (ws.seat) { const { room, p } = ws.seat; ws.seat = null; room.lost(p); }
+    });
+    if (open > MAX.sockets || wss.clients.size > MAX.total) return ws.close(1013, 'busy');
+    Object.assign(ws, { bucket: MAX.burst, bucketAt: Date.now(), floods: 0, slow: false, wrong: { n: 0, at: 0 }, cf: !!req.headers['cf-connecting-ip'],
+      home: /^(localhost|127\.0\.0\.1|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$/i.test(req.headers.host || '') });
+    ws.on('pong', () => { ws.alive = true; });
+    ws.on('message', (raw, binary) => {
+      if (binary || !allowed(ws)) return;
+      let m; try { m = JSON.parse(raw); } catch { return send(ws, { t: 'err', code: 'bad' }); }
+      if (!m || typeof m !== 'object' || typeof m.t !== 'string') return send(ws, { t: 'err', code: 'bad' });
+      try { onMessage(ws, m); } catch (e) { console.error('Message error:', e.stack); }
+    });
+  });
+  const each = (fn) => { for (const r of [...rooms.values()]) try { fn(r); } catch (e) { console.error('Room error:', e.stack); } };
+  const ticker = setInterval(() => { const now = Date.now(); each((r) => r.tick(now)); }, T.tick);
+  // A sleeping phone does not answer the ping, and is counted as away by the next one.
+  const pinger = setInterval(() => {
+    const now = Date.now();
+    for (const ws of wss.clients) { if (!ws.alive || ws.bufferedAmount > 1e6) { ws.terminate(); continue; } ws.alive = false; ws.ping(); }
+    for (const map of [wrongIps, hostIps]) for (const [k, r] of map) if (now - r.at > MAX.wrongIpMs) map.delete(k);
+    each((r) => {
+      if (r.busy) { r.used = now; if (r.people.some((p) => p.ws && p.base !== publicUrl())) r.tell(); } // the tunnel came up: a new invite link
+      else if (now - r.used > T.keep) r.drop();
+    });
+  }, T.ping);
+  each((r) => { if (Date.now() - r.used > T.keep) r.drop(); });
+  return { close() { clearInterval(ticker); clearInterval(pinger); each((r) => { if (r.timer || r.busy) r.write(); }); for (const ws of wss.clients) { ws.seat = null; ws.terminate(); } wss.close(); } };
+}
+
+module.exports = { attach };

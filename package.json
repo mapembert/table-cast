@@ -1,0 +1,17 @@
+{
+  "name": "table-cast",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Table Cast: a home virtual tabletop with a TV map and phone character sheets",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node room-tests.js && node -e \"const f='game-tests.js';if(require('fs').existsSync(f))process.exitCode=require('child_process').spawnSync(process.execPath,[f],{stdio:'inherit'}).status\""
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  }
+}
