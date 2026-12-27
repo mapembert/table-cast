@@ -7,7 +7,7 @@ const S = require('./public/shared.js');
 const DAY = 86400000;
 // Times in ms. Tests change these two with TC_TIMES='{"ping":300}' and TC_MAX='{"rooms":3}'.
 const T = { tick: 100, save: 500, ping: 8000, keep: 30 * DAY, ...JSON.parse(process.env.TC_TIMES || '{}') };
-const MAX = { heroes: 6, tvs: 4, rooms: 500, sockets: 40, total: 1000, bytes: 4096, burst: 40, perSec: 15, floods: 200, name: 16,
+const MAX = { heroes: 6, tvs: 4, rooms: 500, sockets: 40, total: 1000, bytes: 4096, burst: 40, perSec: 15, floods: 200, name: 16, title: 24, mine: 12,
   wrong: 8, wrongMs: 60000, wrongIp: 40, wrongIpMs: 600000, hosts: 20, ...JSON.parse(process.env.TC_MAX || '{}') };
 const MAP = 'crypt';
 const DIR = path.join(process.env.TC_DATA || path.join(__dirname, 'data'), 'rooms');
@@ -20,7 +20,7 @@ const isStr = (v, re) => typeof v === 'string' && re.test(v);
 const isColor = (c) => Number.isInteger(c) && c >= 0 && c < S.COLORS.length;
 const isClass = (c) => typeof c === 'string' && Object.hasOwn(S.CLASSES, c);
 // Letters of any language, but nothing invisible. '' when nothing is left.
-const cleanName = (v) => (typeof v === 'string' ? [...v.replace(/[\p{C}\p{Z}\s]+/gu, ' ').trim()].slice(0, MAX.name).join('').trim() : '');
+const cleanName = (v, max = MAX.name) => (typeof v === 'string' ? [...v.replace(/[\p{C}\p{Z}\s]+/gu, ' ').trim()].slice(0, max).join('').trim() : '');
 
 // The launcher writes the Cloudflare address to a file. Read at most every 2 s.
 let urlSeen = null, urlAt = 0, lanBase = () => null;
@@ -39,7 +39,7 @@ const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(typeof o === 's
 
 // Somebody with a seat, p: { role: 'hero'|'dm'|'tv', id, tok, ws, sent } and for heroes name, cls, color.
 class Room {
-  constructor(code) { Object.assign(this, { code, key: null, dm: null, tvs: [], heroes: [], nextId: 1, used: Date.now(), game: null, good: null, fails: 0, failAt: 0, timer: null, seen: '' }); this.newKey(); }
+  constructor(code) { Object.assign(this, { code, name: '', key: null, dm: null, tvs: [], heroes: [], nextId: 1, used: Date.now(), game: null, good: null, fails: 0, failAt: 0, timer: null, seen: '' }); this.newKey(); }
 
   get people() { return [...this.heroes, ...(this.dm ? [this.dm] : []), ...this.tvs]; }
   get busy() { return this.people.some((p) => p.ws); }
@@ -95,7 +95,11 @@ class Room {
   // ---- who is here ----
   view(ws) {
     const base = ws.cf ? null : publicUrl() || (ws.home ? lanBase() : null);
-    return { t: 'room', code: this.code, base, dm: !!this.dm, dmAway: !!this.dm && !this.dm.ws, heroes: this.heroes.map(({ id, name, cls, color, ws: w }) => ({ id, name, cls, color, away: !w })), tvs: this.tvs.filter((p) => p.ws).length };
+    return { t: 'room', code: this.code, name: this.name, base, dm: !!this.dm, dmAway: !!this.dm && !this.dm.ws, heroes: this.heroes.map(({ id, name, cls, color, ws: w }) => ({ id, name, cls, color, away: !w })), tvs: this.tvs.filter((p) => p.ws).length };
+  }
+  // One line of "My games": only for somebody who has a seat here.
+  brief(p) {
+    return { ok: true, code: this.code, name: this.name, role: p.role, hero: p.name || null, cls: p.cls || null, color: p.color ?? null, heroes: this.heroes.length, here: this.heroes.filter((h) => h.ws).length, dm: !!(this.dm && this.dm.ws), battle: !!this.game && this.play((g) => g.view(p.id).phase) === 'battle' };
   }
   changed() { this.used = Date.now(); this.tell(); this.save(); }
   tell() { for (const p of this.people) if (p.ws) { p.base = publicUrl(); send(p.ws, this.view(p.ws)); } }
@@ -150,7 +154,7 @@ class Room {
   write() {
     clearTimeout(this.timer); this.timer = null; if (rooms.get(this.code) !== this) return;
     const game = this.play((g) => JSON.stringify(g.save())); if (game) this.good = { game, heroes: this.heroes.map((h) => h.id) };
-    const o = { v: 1, code: this.code, key: this.key, used: this.used, nextId: this.nextId, dm: this.dm && this.dm.tok, tvs: this.tvs.map((p) => p.tok), heroes: this.heroes.map(({ id, name, cls, color, tok }) => ({ id, name, cls, color, tok })) };
+    const o = { v: 1, code: this.code, name: this.name, key: this.key, used: this.used, nextId: this.nextId, dm: this.dm && this.dm.tok, tvs: this.tvs.map((p) => p.tok), heroes: this.heroes.map(({ id, name, cls, color, tok }) => ({ id, name, cls, color, tok })) };
     try {
       fs.mkdirSync(DIR, { recursive: true });
       fs.writeFileSync(this.file + '.tmp', JSON.stringify({ ...o, game: this.good ? { heroes: this.good.heroes, state: JSON.parse(this.good.game) } : null }));
@@ -168,7 +172,7 @@ class Room {
     if (!o.heroes.every((h) => h && isStr(h.id, /^h\d+$/) && +h.id.slice(1) < o.nextId && isStr(h.tok, tok) && cleanName(h.name) === h.name && h.name && isClass(h.cls) && isColor(h.color))) no();
     const all = [o.dm, ...o.tvs, ...o.heroes.map((h) => h.tok)].filter(Boolean); if (new Set(all).size !== all.length || all.some((t) => tokens.has(t))) no();
     const r = new Room(o.code); keys.delete(r.key); keys.set(o.key, r);
-    Object.assign(r, { key: o.key, used: o.used, nextId: o.nextId, dm: o.dm && { role: 'dm', id: 'dm', tok: o.dm, ws: null }, tvs: o.tvs.map((t) => ({ role: 'tv', id: null, tok: t, ws: null })), heroes: o.heroes.map(({ id, name, cls, color, tok: t }) => ({ role: 'hero', id, name, cls, color, tok: t, ws: null })) });
+    Object.assign(r, { name: cleanName(o.name, MAX.title), key: o.key, used: o.used, nextId: o.nextId, dm: o.dm && { role: 'dm', id: 'dm', tok: o.dm, ws: null }, tvs: o.tvs.map((t) => ({ role: 'tv', id: null, tok: t, ws: null })), heroes: o.heroes.map(({ id, name, cls, color, tok: t }) => ({ role: 'hero', id, name, cls, color, tok: t, ws: null })) });
     for (const p of r.people) tokens.set(p.tok, { room: r, p });
     if (o.game) try { r.game = r.revive(o.game.state, o.game.heroes); r.good = { game: JSON.stringify(o.game.state), heroes: o.game.heroes }; } catch (e) {
       console.error(`Room ${r.code}: the saved game does not load, so it starts again with the same heroes (copy in ${file}.bad):`, e && e.message); r.game = null;
@@ -214,7 +218,7 @@ function allowed(ws) {
 }
 
 // ---------------- messages ----------------
-function host(ws, as) {
+function host(ws, as, name) {
   if (as !== 'dm' && as !== 'tv') return 'bad';
   const made = recOf(hostIps, ws.ip); if (!under(made, MAX.hosts, MAX.wrongIpMs)) return 'slow';
   if (rooms.size >= MAX.rooms) { // rooms without heroes that nobody looks at go first
@@ -223,7 +227,7 @@ function host(ws, as) {
   }
   count(made);
   let code; do code = String(crypto.randomInt(1000, 10000)); while (rooms.has(code));
-  const room = new Room(code); rooms.set(code, room); room.start();
+  const room = new Room(code); room.name = cleanName(name, MAX.title); rooms.set(code, room); room.start();
   return as === 'dm' ? room.takeDm(ws, true) : room.watch(ws);
 }
 function onMessage(ws, m) {
@@ -235,10 +239,15 @@ function answer(ws, m) { // returns an error code or nothing
     const { room, p } = ws.seat;
     if (m.t === 'leave') return void room.leave(p);
     if (m.t === 'act') return p.role === 'tv' || typeof m.a !== 'string' ? 'bad' : room.act(p.id, m); // a TV only looks
+    if (m.t === 'name') { if (p.role !== 'dm' || typeof m.name !== 'string') return 'bad'; room.name = cleanName(m.name, MAX.title); return void room.changed(); }
     if (m.t === 'kick') { const h = p.role === 'dm' && room.heroes.find((x) => x.id === m.id); return h ? void room.leave(h) : 'bad'; }
     return 'bad';
   }
-  if (m.t === 'host') return host(ws, m.as);
+  if (m.t === 'host') return host(ws, m.as, m.name);
+  if (m.t === 'games') { // the tokens this device kept: which of its games are still there, and who is in them
+    if (!Array.isArray(m.toks) || m.toks.length > MAX.mine) return 'bad';
+    return void send(ws, { t: 'games', list: m.toks.map((k) => { const s = typeof k === 'string' && tokens.get(k); return s ? s.room.brief(s.p) : { ok: false }; }) });
+  }
   if (m.t === 'back') { const s = typeof m.tok === 'string' && tokens.get(m.tok); return s ? void s.room.back(s.p, ws) : 'room'; }
   if (!['watch', 'peek', 'join', 'dm'].includes(m.t)) return m.t === 'leave' ? undefined : 'bad';
   if (!mayGuess(ws)) return 'slow'; // even for a right code, so guessing on is useless
@@ -248,7 +257,7 @@ function answer(ws, m) { // returns an error code or nothing
   }
   const code = typeof m.code === 'string' || typeof m.code === 'number' ? String(m.code).trim().slice(0, 8) : '', room = rooms.get(code);
   if (!room) { guessedWrong(ws); return m.t === 'peek' ? void send(ws, { t: 'peek', code, ok: false, colors: [], cls: [] }) : 'room'; }
-  if (m.t === 'peek') return void send(ws, { t: 'peek', code, ok: true, colors: room.heroes.map((h) => h.color), cls: room.heroes.map((h) => h.cls) });
+  if (m.t === 'peek') return void send(ws, { t: 'peek', code, ok: true, name: room.name, colors: room.heroes.map((h) => h.color), cls: room.heroes.map((h) => h.cls) });
   if (m.t === 'watch') return room.watch(ws);
   return m.t === 'join' ? room.join(ws, m) : room.takeDm(ws, false);
 }

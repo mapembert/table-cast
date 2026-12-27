@@ -91,3 +91,5 @@ dialog { margin: auto; width: min(560px, calc(100vw - 20px)); max-height: calc(1
 @media (prefers-reduced-motion: reduce) { #lost i { animation: none; } }
 @media (max-width: 759px) { #zoom [data-by] { display: none; } }
 h1, h2, .total, .huge, .result b { font-variant-numeric: lining-nums; } /* last: font shorthands reset it */
+
+.title .line, .first { margin-bottom: 14px; } .title .line input, .first input { font-size: 18px; letter-spacing: 0; text-transform: none; width: 100%; min-width: 0; } .first { display: grid; gap: 6px; } .first label { font-size: 15px; margin-top: 6px; }

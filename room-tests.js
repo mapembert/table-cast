@@ -110,7 +110,7 @@ const TESTS = [
     assert.deepEqual([dm.you.role, dm.you.id, dm.room.dm, dm.room.heroes, dm.room.tvs], ['dm', 'dm', true, [], 0]); await dm.need('s', (m) => m.who === 'dm');
     const a = await join(+code, 0, { name: '  <b>Ann\u202e\n </b>  Long name here' }); assert.deepEqual([a.you.role, a.you.id], ['hero', 'h1']); assert.equal((await a.need('s')).who, 'h1');
     const seen = (await dm.need('room', (m) => m.heroes.length === 1)).heroes[0]; assert.deepEqual(seen, { id: 'h1', name: '<b>Ann </b> Long', cls: 'fighter', color: 0, away: false });
-    const x = await page(); x.send({ t: 'peek', code }); assert.deepEqual(await x.need('peek'), { t: 'peek', code, ok: true, colors: [0], cls: ['fighter'] });
+    const x = await page(); x.send({ t: 'peek', code }); assert.deepEqual(await x.need('peek'), { t: 'peek', code, ok: true, name: '', colors: [0], cls: ['fighter'] });
     const j = (o) => ({ t: 'join', code, name: 'Bob', cls: 'rogue', color: 1, ...o });
     await x.err('taken', j({ color: 0 })); for (const name of ['', ' \u200b ', 7, null, '<B>ann </b> long']) await x.err('name', j({ name }));
     for (const o of [{ cls: '__proto__' }, { cls: 'bard' }, { cls: null }, { color: 6 }, { color: '1' }, { color: 1.5 }, { color: undefined }]) await x.err('bad', j(o));
@@ -203,6 +203,13 @@ const TESTS = [
     const y = await page(); if (x.log.find((m) => m.t === 'you').code !== code) await y.err('room', { t: 'join', code }); await y.err('slow', { t: 'host', as: 'dm' });
     for (let i = 0; i < 5; i++) await page(); assert.equal(await new Page().closed, 1013); a.send({ t: 'leave' }); c.send({ t: 'leave' }); await c.need('bye');
   }],
+  ['names, and the games of one device', stub, async () => {
+    const dm = await page({ t: 'host', as: 'dm', name: '  The\u200b Lost   Crypt and a lot more words ' }), code = dm.you.code; assert.equal(dm.room.name, 'The Lost Crypt and a lot'); const a = await join(code), b = await join(code, 1), tv = await page({ t: 'watch', code }); await a.err('bad', { t: 'name', name: 'Mine' }); await tv.err('bad', { t: 'name', name: 'Mine' }); await dm.err('bad', { t: 'name', name: 5 });
+    dm.send({ t: 'name', name: 'Sunday <b>' }); await tv.need('room', (m) => m.name === 'Sunday <b>'); const other = await page({ t: 'host', as: 'dm' }), c = await join(other.you.code, 2); b.ws.close(); other.ws.close(); await dm.need('room', (m) => m.heroes.some((h) => h.away)); await c.need('room', (m) => m.dmAway);
+    const x = await page(), ask = async (toks) => { x.send({ t: 'games', toks }); return (await x.need('games')).list; }, l = await ask([b.you.tok, c.you.tok, dm.you.tok, 'f'.repeat(32), null]);
+    assert.deepEqual(l[0], { ok: true, code, name: 'Sunday <b>', role: 'hero', hero: 'Bob', cls: CLS[1], color: 1, heroes: 2, here: 1, dm: true, battle: false }); assert.deepEqual([l[1].name, l[1].heroes, l[1].here, l[1].dm], ['', 1, 1, false]); assert.deepEqual([l[2].role, l[2].hero], ['dm', null]); assert.deepEqual(l.slice(3), [{ ok: false }, { ok: false }]); assert(![dm.you.key, a.you.tok, dm.you.tok].some((k) => JSON.stringify(l).includes(k)));
+    await x.err('bad', { t: 'games', toks: Array(13).fill('x') }); await x.err('bad', { t: 'games' }); x.send({ t: 'back', tok: b.you.tok }); assert.equal((await x.need('you')).id, b.you.id); x.send({ t: 'peek', code }); assert.equal((await x.need('err')).code, 'bad');
+  }],
   ['the address for the QR code', stub, async () => {
     const home = await page({ t: 'host', as: 'tv' }), code = home.you.code; assert(home.room.base === null || /^http:\/\/\d+\.\d+\.\d+\.\d+:\d+$/.test(home.room.base)); if (home.room.base) assert(home.room.base.endsWith(':' + PORT));
     assert.equal((await page({ t: 'watch', code }, { headers: { host: '192.168.0.9:3700' } })).room.base, home.room.base);
@@ -234,7 +241,7 @@ const TESTS = [
     let at = 0; const until = async (k, test = () => true) => { for (let i = 0; i < 500; i++) { while (at < seen.length) { const [n, v] = seen[at++]; if (n === k && test(v)) return v; } await sleep(20); } throw new Error(`net.js never called ${k}: ${seen.map((x) => x[0])}`); };
     const dm = await page({ t: 'host', as: 'dm' }), N = open(); assert.equal(N.send({ t: 'hi' }), false); N.connect({ role: 'hero', on: on('') }); assert.equal((await until('open')).seated, false);
     N.send({ t: 'join', code: '1', name: 'Ann' }); assert.equal(await until('err'), 'room'); N.send({ t: 'join', code: dm.you.code, name: 'Ann', cls: 'rogue', color: 2 }); const you = await until('you'); await until('s');
-    assert.deepEqual(Object.keys(box), ['tc.seat.hero']); N.send({ t: 'act', a: 'tap' }); assert.equal((await until('ev')).e, 'all'); await sleep(900);
+    assert.deepEqual(Object.keys(box), ['tc.seat.hero', 'tc.games']); N.send({ t: 'act', a: 'tap' }); assert.equal((await until('ev')).e, 'all'); await sleep(900);
     await stop(); await until('lost'); await serve(); assert.equal((await until('you')).id, you.id); assert.equal((await until('open')).seated, true); assert.equal((await until('s')).n, 1);
     const M = open(); M.connect({ role: 'hero', on: on('2') }); assert.equal((await until('bye')).other, true); await sleep(200); M.leave(); assert.equal((await until('2bye')).other, false); assert.deepEqual(box, {});
     M.send({ t: 'peek', code: dm.you.code }); assert.equal((await until('2peek')).colors.length, 0);

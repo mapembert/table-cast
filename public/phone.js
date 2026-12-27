@@ -3,7 +3,7 @@
 // ?demo=name (made in test-phone.js) puts pretend data in place of NET, so nothing connects.
 (function () {
   'use strict';
-  const S = window.S, $ = (id) => document.getElementById(id), Q = new URLSearchParams(location.search), DEMO = Q.get('demo'), HOME = !DEMO && Q.has('home'); // ?home: the front page, although this phone has a hero somewhere
+  const S = window.S, $ = (id) => document.getElementById(id), Q = new URLSearchParams(location.search), DEMO = Q.get('demo'), HOME = !DEMO && (Q.has('home') || (!Q.has('code') && NET.count() > 1)); // ?home: the front page, although this phone has a hero somewhere
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const SIDE = matchMedia('(min-width: 700px), (orientation: landscape) and (min-width: 480px)'), CALM = matchMedia('(prefers-reduced-motion: reduce)');
   // The other agents' parts. The page works without any of them, and a mistake in one never stops it.
@@ -76,7 +76,7 @@
   const speed = () => act.speed ?? cls.speed, steps = () => (planning() ? (act.held ? act.held.left : speed()) : act.moveLeft ?? speed());
   function reach() { // squares to light up: the server's own list when I may walk now, my own count for a plan
     if (me.down) return []; if (!planning()) return act.reach || [];
-    return [...walk(s, me.x, me.y, steps(), id)].filter(([, v]) => v.c && !v.busy).map(([k]) => k.split(',').map(Number));
+    return [...walk(s, me.x, me.y, steps(), id)].filter(([, v]) => v.c && !v.busy).map(([k]) => k.split(',').map(Number)).filter(([x, y]) => !s.fog || (s.fog[y] || '')[x] !== '0');
   }
   function way(x, y) { const w = walk(s, me.x, me.y, steps(), id), out = []; for (let k = x + ',' + y; w.has(k); k = w.get(k).from) out.unshift(k.split(',').map(Number)); return { path: out, cost: (w.get(x + ',' + y) || { c: dist(me, { x, y }) }).c }; }
   const doors = () => { const out = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = me.x + dx, y = me.y + dy; if ((dx || dy) && tileAt(s, x, y) === '+') out.push({ x, y, open: isOpen(s, x, y) }); } return out; };
@@ -295,20 +295,22 @@
     el.querySelector('small').textContent = S.CREDIT; el.firstChild.onsubmit = (e) => { e.preventDefault(); const c = $('code').value.replace(/\D/g, ''); if (c.length === 4) onJoin(c); else msg('The code has four digits.'); };
     return () => { el.innerHTML = ''; };
   }
-  const hasSeat = () => !!safe(() => localStorage.getItem('tc.seat.hero'));
+  // My games, with who is in them now. A tap opens the page at that game, and NET finds the seat again.
+  function myGames() { if (splash && splash.games && !DEMO && !document.hidden) net.games((l) => { if (splash && splash.games) safe(() => splash.games(l, (g) => { location.href = `./${g.role === 'dm' ? 'dm' : ''}?code=${g.code}`; })); }); }
+  setInterval(myGames, 4000); document.addEventListener('visibilitychange', myGames);
   function openSplash() {
     code = ''; peeked = null; $('join').hidden = true; if (splash) return; if (!DEMO) safe(() => history.replaceState(null, '', location.pathname)); // so a reload comes back here too
-    $('backgame').hidden = !HOME || !hasSeat();
     const el = $('splash'), o = { onJoin(c) { wake(); code = String(c).replace(/\D/g, '').slice(0, 4); toast(''); if (!net.send({ t: 'peek', code })) msg('No connection yet. Trying…'); } };
     el.hidden = false; splash = safe(() => part.splash().show(el, o)); if (typeof splash !== 'function') { el.innerHTML = ''; splash = plain(el, o); }
+    myGames();
   }
-  function closeSplash() { if (!splash) return; const stop = splash; splash = null; safe(stop); $('splash').innerHTML = ''; $('splash').hidden = true; $('backgame').hidden = true; toast(''); }
+  function closeSplash() { if (!splash) return; const stop = splash; splash = null; safe(stop); $('splash').innerHTML = ''; $('splash').hidden = true; toast(''); }
   const radios = (name) => $('join').querySelector(`input[name=${name}]:checked`);
   function joinScreen(text) {
     id = null; s = me = act = cls = room = null; was = null; if (B) { safe(() => B.destroy()); B = null; } $('order').was = $('right').was = undefined; uncard();
     $('load').hidden = true; joining = false; if (/^\d{4}$/.test(code)) { heroForm(); net.send({ t: 'peek', code }); } else openSplash(); msg(text); draw();
   }
-  function heroForm() { closeSplash(); $('join').hidden = false; put($('table'), `<span>Table <b>${esc(code)}</b></span>${btn('code', 'Not this one?', '')}`); }
+  function heroForm() { closeSplash(); $('join').hidden = false; put($('table'), `<span id="tname">Table <b>${esc(code)}</b></span>${btn('code', 'Not this one?', '')}`); }
   function buildJoin() {
     $('credit').textContent = S.CREDIT; $('name').value = store.get('tc.name') || '';
     $('classes').lastElementChild.innerHTML = Object.entries(S.CLASSES).map(([k, c]) => `<label class="pick"><input type="radio" name="cls" value="${k}">${face(k, 46)}<span><b>${esc(c.name)}</b><small>${esc(c.role)}</small><small data-in="${k}"></small></span></label>`).join('');
@@ -317,6 +319,7 @@
   function onPeek(m) {
     if (id || m.code !== code) return; if (!m.ok) { const c = code; openSplash(); return msg(`There is no game with code ${c}. Check the TV or the DM's screen.`); }
     if (splash) heroForm();
+    if (m.name) put($('tname'), `<b>${esc(m.name)}</b> <span class="nb">(${esc(code)})</span>`);
     const first = !peeked; peeked = m; if (m.colors.length >= 6) msg('This table is full: 6 heroes already.'); else if (/full/.test($('joinmsg').textContent)) msg('');
     $('join').querySelectorAll('[name=color]').forEach((r) => { const t = m.colors.includes(+r.value), l = r.closest('label'); if (t && r.checked) { r.checked = false; if (!first) msg('Somebody just took that color.'); } r.disabled = t; l.querySelector('i').textContent = t ? '✕' : ''; l.querySelector('span').textContent = t ? 'Taken' : S.COLORS[r.value].name; });
     if (!radios('color')) { const r = $('join').querySelector('[name=color]:not(:disabled)'); if (r) r.checked = true; }
@@ -366,7 +369,7 @@
       if (fresh && !aim) room4map(); alertTurn(false); if (B) safe(() => B.state(s)); draw();
     },
     ev: onEv, peek: onPeek,
-    err(c) { if (id) return refused(c); joining = false; if (c === 'room') openSplash(); msg(JOINERR[c] || JOINERR.bad); if (c === 'taken' || c === 'full') net.send({ t: 'peek', code }); else if (c === 'name') $('name').focus(); },
+    err(c) { if (id) return refused(c); if (splash && !code) return; joining = false; if (c === 'room') openSplash(); msg(JOINERR[c] || JOINERR.bad); if (c === 'taken' || c === 'full') net.send({ t: 'peek', code }); else if (c === 'name') $('name').focus(); },
     bye({ other }) { clearTimeout(lostT); if (other) { over = 'tab'; return draw(); } if (leaving) { leaving = false; over = null; code = ''; return joinScreen('You left the game.'); } over = offline ? 'gone' : 'kicked'; id = null; s = me = null; uncard(); draw(); },
   };
   function start(n) { net = n; if (DEMO && DEMO !== 'code') code = '1234'; buildJoin(); if (DEMO && Q.get('tab')) tab = Q.get('tab'); net.connect({ role: 'hero', code: HOME ? 'home' : code || undefined, on }); }

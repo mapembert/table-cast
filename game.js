@@ -53,7 +53,7 @@ class Game {
   // maps: other maps than public/maps.js, for tests.
   constructor({ map = 'crypt', rand = Math.random, now = 0, maps = MAPS } = {}, bare = false) {
     Object.assign(this, { rand, now, maps, q: [], undo: [], c: { n: 0, secret: SECRET }, partial: null });
-    this.d = { map: String(map), phase: 'explore', round: 0, turn: null, left: 0, acted: false, doors: {}, order: [], need: [], tokens: {}, rolls: {} };
+    this.d = { map: String(map), phase: 'explore', round: 0, turn: null, left: 0, acted: false, doors: {}, order: [], need: [], tokens: {}, rolls: {}, seen: [] };
     this.setMap(); if (bare) return;
     for (const m of this.map.monsters) if (has(S.MONSTERS, m.kind) && this.roomForMonster()) {
       const t = this.addMonster(m.kind, ...(this.canStand(m.x, m.y) ? [m.x, m.y] : this.nearest(m.x, m.y))); if (m.lurk === true) t.hidden = t.lurk = true;
@@ -141,11 +141,11 @@ class Game {
     const k = S.CLASSES[cls], sp = this.map.spawns, o = { seen: true }, at = sp.find(([x, y]) => this.canStand(x, y, o)) || this.nearest(...(sp[0] || [1, 1]), o);
     const t = this.d.tokens[id] = { id, side: 'hero', kind: cls, name: String(name).slice(0, 40), color: Number.isInteger(color) ? color : 0, x: 0, y: 0, hp: k.hp, max: k.hp, hidden: false, dodge: false, uses: usesOf(k), queue: null };
     this.put(t, ...at); this.emit({ e: 'spawn', id });
-    if (this.d.phase === 'battle') this.d.need.push(id);
+    if (this.d.phase === 'battle') this.d.need.push(id); this.spot(); this.tidy();
   }
   removeHero(id) {
     const t = this.find(id); if (!t || t.side !== 'hero') return;
-    delete this.d.tokens[id]; this.emit({ e: 'gone', id }); this.tidy();
+    delete this.d.tokens[id]; this.emit({ e: 'gone', id }); this.spot(); this.tidy();
   }
   roomForMonster() { return this.monsters.length < Math.min(MAX.monsters, this.floor - MAX.spare); }
   addMonster(kind, x, y) {
@@ -165,10 +165,29 @@ class Game {
     this.settle();
   }
 
-  // Monsters of the map wait unseen (lurk) until a standing hero has a clear line to them. One that the DM hides or shows by hand is the DM's business.
+  // ---------------- fog of war ----------------
+  // What can be seen from a square: open squares with a clear line, found from the inside out, and the walls and doors around them.
+  sight(x0, y0) {
+    const doors = Object.keys(this.d.doors).sort().join(), k0 = key(x0, y0); if (!this.eyes || this.eyes.doors !== doors) this.eyes = { doors, from: new Map() };
+    const had = this.eyes.from.get(k0); if (had) return had; const a = { x: x0, y: y0 }, out = new Set([k0]), no = new Set(), todo = [[x0, y0]];
+    for (const [x, y] of todo) for (const [dx, dy] of DIRS) {
+      const b = { x: x + dx, y: y + dy }, k = key(b.x, b.y); if (out.has(k) || no.has(k) || !this.onMap(b.x, b.y)) continue;
+      if (!this.open(b.x, b.y)) out.add(k); else if (this.clear(a, b)) { out.add(k); todo.push([b.x, b.y]); } else no.add(k);
+    }
+    this.eyes.from.set(k0, out); return out;
+  }
+  // The heroes who look around: those who stand. When all are down, they all still see. Before anybody joined: the first square.
+  get lookouts() { const up = this.heroes.filter((t) => !isDown(t)), [x, y] = this.map.spawns[0] || [1, 1]; return up.length ? up : this.heroes.length ? this.heroes : [{ x, y }]; }
+  get inView() { const l = this.lookouts.map((t) => this.sight(t.x, t.y)); return l.length === 1 ? l[0] : new Set(l.flatMap((s) => [...s])); }
+  remember(set) { this.d.seen = Array.from({ length: this.h }, (_, y) => { const row = this.d.seen[y] || ''; let r = ''; for (let x = 0; x < this.w; x++) r += row[x] === '1' || set.has(key(x, y)) ? '1' : '0'; return r; }); }
+  // Heroes and the TV see a monster only while a hero sees it. Out of sight it lurks: hidden, until it is in view again.
+  // One that the DM hides by hand stays hidden. One that the DM shows by hand stays (shown) until a hero has seen it.
   spot() {
-    const eyes = this.heroes.filter((t) => !isDown(t));
-    for (const t of this.monsters) if (t.lurk && t.hidden && eyes.some((h) => this.clear(h, t))) this.show(t);
+    if (!this.heroes.length) return; const view = this.inView; this.remember(view);
+    for (const t of this.monsters) {
+      const seen = view.has(key(t.x, t.y)); if (seen) delete t.shown;
+      if (t.hidden) { if (t.lurk && seen) this.show(t); } else if (!seen && !t.shown && !isDown(t)) { t.hidden = t.lurk = true; this.q.push({ to: null, ev: { e: 'gone', id: t.id } }); }
+    }
   }
   show(t) {
     t.hidden = false; delete t.lurk; this.nameIt(t); this.q.push({ to: null, ev: { e: 'spawn', id: t.id } });
@@ -274,13 +293,14 @@ class Game {
       case 'spawn': {
         if (!has(S.MONSTERS, m.kind) || typeof m.kind !== 'string' || !this.onMap(m.x, m.y)) return 'bad';
         if (!this.canStand(m.x, m.y)) return 'blocked'; if (!this.roomForMonster()) return 'no';
-        const n = this.addMonster(m.kind, m.x, m.y); this.emit({ e: 'spawn', id: n.id }); if (d.phase === 'battle') this.rollInit(n); return null;
+        const n = this.addMonster(m.kind, m.x, m.y); if (this.heroes.length && !this.inView.has(key(m.x, m.y))) n.hidden = n.lurk = true;
+        this.emit({ e: 'spawn', id: n.id }, n); if (d.phase === 'battle' && !n.lurk) this.rollInit(n); return null;
       }
       case 'remove': if (!t || t.side !== 'monster') return 'bad'; this.emit({ e: 'gone', id: t.id }, t); delete d.tokens[t.id]; return null; // heroes leave through the room
       case 'hide':
-        if (!t || t.side !== 'monster' || typeof m.on !== 'boolean') return 'bad'; if (t.hidden === m.on) return 'no';
-        if (!m.on) { this.show(t); return null; }
-        t.hidden = true; this.q.push({ to: null, ev: { e: 'gone', id: t.id } }); return null;
+        if (!t || t.side !== 'monster' || typeof m.on !== 'boolean') return 'bad'; if (t.hidden === m.on && !(m.on && t.lurk)) return 'no';
+        if (!m.on) { this.show(t); t.shown = true; return null; }
+        if (!t.hidden) this.q.push({ to: null, ev: { e: 'gone', id: t.id } }); delete t.shown; delete t.lurk; t.hidden = true; return null;
       case 'decide': return this.decide(m.roll, m.ok);
       case 'dice': return m.secret !== undefined && m.secret !== null && typeof m.secret !== 'boolean' ? 'bad' : this.dice(m.d, 'dm', 'DM', m.secret === true);
       default: return 'bad';
@@ -297,12 +317,18 @@ class Game {
   walk(t, x, y, dm = false, free = false) {
     if (!this.onMap(x, y)) return 'bad'; if (t.x === x && t.y === y) return 'no';
     if (!this.canStand(x, y, { not: t, seen: t.side === 'hero' }) && !(t.side === 'monster' && isDown(t) && this.open(x, y))) return 'blocked';
-    if (free) { const path = [[t.x, t.y], [x, y]]; this.put(t, x, y); this.emit({ e: 'move', id: t.id, path }, t); return null; }
+    if (free) { const path = [[t.x, t.y], [x, y]]; this.put(t, x, y); this.went(t, path); return null; }
     if (isDown(t)) return 'down';
     let p = this.ways(t).get(key(x, y)); if (!p) return 'blocked'; if (p.cost > this.canGo(t)) return 'far';
     if (this.d.phase === 'battle' && this.d.turn === t.id) this.d.left -= p.cost;
     const path = []; for (; p; p = p.from) path.unshift([p.x, p.y]);
-    this.put(t, x, y); this.emit({ e: 'move', id: t.id, path }, t); return null;
+    this.put(t, x, y); if (t.side === 'hero') for (const [a, b] of path) this.remember(this.sight(a, b)); // also what was seen on the way
+    this.went(t, path); return null;
+  }
+  // Tell about a move. When a monster goes out of sight, only the DM hears where to.
+  went(t, path) {
+    const [x, y] = path[path.length - 1], view = t.side === 'monster' && !t.hidden && !t.shown && this.heroes.length ? this.inView : null, n = view && !view.has(key(x, y)) ? path.findIndex(([a, b]) => !view.has(key(a, b))) : 0;
+    if (n > 0) { if (n > 1) this.emit({ e: 'move', id: t.id, path: path.slice(0, n) }); this.q.push({ to: 'dm', ev: { e: 'move', id: t.id, path: path.slice(n - 1) } }); } else this.emit({ e: 'move', id: t.id, path }, t);
   }
   // by: the hero at the door, or null for the DM.
   door(x, y, by) {
@@ -417,7 +443,7 @@ class Game {
       if (solid) done.push(t);
     }
     if (d.phase === 'battle') for (const t of this.heroes) if (!d.need.includes(t.id) && !d.order.some((o) => o.id === t.id)) d.need.push(t.id);
-    this.tidy();
+    if (this.heroes.length) this.remember(this.inView); this.tidy();
   }
 
   tick(now) { if (Number.isFinite(now)) this.now = now; } // nothing happens by the clock yet
@@ -432,9 +458,10 @@ class Game {
     if (at >= 0) for (let i = 1; i < d.order.length && !next; i++) { const { id } = d.order[(at + i) % d.order.length]; if (this.awake(id) && sees(id)) next = id; }
     const v = { phase: d.phase, map: d.map, round: d.round, doors: { ...d.doors }, tokens, turn: sees(d.turn) ? d.turn : null, next, need: [...d.need],
       order: d.order.filter(({ id }) => sees(id) && (this.awake(id) || this.find(id).side === 'hero')).map(({ id, roll, late, held }) => ({ id, roll, ...(late ? { late: true } : {}), ...(held ? { held: true } : {}) })) };
+    if (!dm) { const view = this.inView; v.fog = Array.from({ length: this.h }, (_, y) => { const row = d.seen[y] || ''; let r = ''; for (let x = 0; x < this.w; x++) r += view.has(key(x, y)) ? '2' : row[x] === '1' ? '1' : '0'; return r; }); }
     if (me && me.side === 'hero') {
       const can = !this.myTurn(me), battle = d.phase === 'battle', { held } = d.order.find((o) => o.id === me.id) || {};
-      v.me = { moveLeft: can ? this.canGo(me) : 0, speed: kindOf(me).speed, acted: battle && can && d.acted, uses: { ...me.uses }, reach: can ? this.reach(me) : [], queue: copy(me.queue), conditions: me.dodge ? ['dodge'] : [], canHold: !this.cantHold(me), held: held ? { ...held } : null };
+      v.me = { moveLeft: can ? this.canGo(me) : 0, speed: kindOf(me).speed, acted: battle && can && d.acted, uses: { ...me.uses }, reach: can ? this.reach(me).filter(([x, y]) => v.fog[y][x] !== '0') : [], queue: copy(me.queue), conditions: me.dodge ? ['dodge'] : [], canHold: !this.cantHold(me), held: held ? { ...held } : null };
     }
     if (dm) v.dm = { pending: copy(Object.values(d.rolls)), canUndo: this.undo.length > 0 };
     return v;
@@ -446,7 +473,7 @@ class Game {
   static load(o, { rand, now, maps } = {}) {
     const no = () => { throw new Error('not a saved game'); }, obj = (x) => !!x && typeof x === 'object' && !Array.isArray(x), int = Number.isInteger;
     if (!obj(o) || o.v !== 1 || !obj(o.c) || !int(o.c.n) || !int(o.c.secret) || !obj(o.d) || !Array.isArray(o.undo)) no();
-    const g = new Game({ map: o.d.map, rand, now, maps }, true), d = copy(o.d);
+    const g = new Game({ map: o.d.map, rand, now, maps }, true), d = copy(o.d); if (!Array.isArray(d.seen) || !d.seen.every((r) => typeof r === 'string')) d.seen = []; // saves from before the fog
     if (!Object.keys(g.d).every((k) => has(d, k)) || !['explore', 'battle'].includes(d.phase) || !Array.isArray(d.order) || !Array.isArray(d.need) || !obj(d.doors) || !obj(d.tokens) || !obj(d.rolls) || !int(d.round) || !int(d.left)) no();
     for (const [id, t] of Object.entries(d.tokens)) if (!obj(t) || t.id !== id || !/^[hm]\d+$/.test(id) || t.side !== (id[0] === 'h' ? 'hero' : 'monster') || !has(t.side === 'hero' ? S.CLASSES : S.MONSTERS, t.kind) || ![t.x, t.y, t.hp, t.max].every(int) || !obj(t.uses)) no();
     g.d = d; g.c = copy(o.c); g.undo = copy(o.undo); g.repair(); g.q = []; return g;

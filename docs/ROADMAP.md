@@ -81,7 +81,7 @@ Each shows its work on the test page (`/test`).
 
 | # | Agent | Feature | What it means | Status |
 |---|---|---|---|---|
-| 35 | DM | Fog of war | DM reveals rooms by hand | ⬜ |
+| 35 | DM | Fog of war | Dark until a hero looks | 👀 |
 | 36 | Map | Line of sight | Automatic vision and torchlight | ⬜ |
 | 37 | DM | Map editor | Paint floors, walls and props | ⬜ |
 | 38 | Map | Map import | Use your own map picture, align the grid | ⬜ |

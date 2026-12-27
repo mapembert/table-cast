@@ -3,6 +3,7 @@
 // const b = BOARD.create(canvas, { mode: 'tv'|'hero'|'dm', me, onTap(x, y, tokenId|null) })
 //   The canvas fills its parent, so give the parent a size. It follows every change of size by itself.
 //   b.state(s)      The state from the server. The first one places everything; later ones settle what the events showed.
+//                   s.fog, a string for each row: 0 never seen (dark), 1 seen before (dim), 2 in view. Without it the whole map is light.
 //   b.event(ev)     Shows move, hit, miss, heal, down, spawn, gone, door and undo. Send the event first, then the state it led to.
 //   b.reach(cells)  Squares to walk to, [[x,y]...] or null.   b.path(cells)  A planned walk.   b.mark(ids)  Targets to pick from.
 //   b.focus(id)     Move the view to a token. On a TV null means: follow the action again.
@@ -60,6 +61,7 @@
     canvas.style.display = 'block'; canvas.style.width = canvas.style.height = '100%'; if (!tv) { canvas.style.touchAction = 'none'; canvas.style.userSelect = canvas.style.webkitUserSelect = 'none'; canvas.tabIndex = 0; }
     if (!canvas.hasAttribute('role')) canvas.setAttribute('role', tv ? 'img' : 'application'); if (!canvas.hasAttribute('aria-label')) canvas.setAttribute('aria-label', tv ? 'Map' : 'Map. Arrow keys move the square, Enter picks it.');
 
+    let fog = null, fogWas = null, fogAt = 0; // small pictures, one pixel a square
     const draw = () => { if (!raf && !dead) raf = requestAnimationFrame(frame); };
     const alive = (t) => { until = Math.max(until, t); draw(); };
     const tileAt = (x, y) => (map && map.tiles[y] ? map.tiles[y][x] || ' ' : ' ');
@@ -168,9 +170,9 @@
       if (ev.e === 'move' && t) { walk(t, ev.path); if (tv) auto(Math.max(700, t.busy - now())); else if (t.id === me) chase(t); draw(); }
       else if (ev.e === 'hit' || ev.e === 'miss' || ev.e === 'heal') strike(ev, ev.e);
       else if (ev.e === 'down' && t) { t.last = { ...t.last, down: true, hurt: 3 }; alive(t.busy + FALL); }
-      else if (ev.e === 'spawn' && t && !calm()) { t.born = now(); alive(now() + 500); }
+      else if (ev.e === 'spawn' && t) { if (dm || calm()) return; t.born = now(); alive(now() + 500); }
       else if (ev.e === 'spawn') pendingSpawn.add(ev.id);
-      else if (ev.e === 'gone' && t) leave(t);
+      else if (ev.e === 'gone' && t) { if (!dm) leave(t); } // the DM still sees what only went out of sight
       else if (ev.e === 'door') { setDoor(ev.x, ev.y, !!ev.open); if (!calm()) { doorsAt.push({ x: ev.x, y: ev.y, t0: now() }); alive(now() + 520); } }
       else if (ev.e === 'undo') { fxs = []; floats = []; for (const x of toks.values()) { x.walks = []; x.busy = x.strike = x.hurt = 0; } draw(); }
     }
@@ -181,12 +183,17 @@
       const c = aim(), mx = Math.min(2, W / c.z / 4), my = Math.min(2, H / c.z / 4); if (Math.abs(t.fx + 0.5 - c.x) > W / c.z / 2 - mx || Math.abs(t.fy + 0.5 - c.y) > H / c.z / 2 - my) center(t.id, 600);
     }
 
+    function mist(rows, first) {
+      const key = Array.isArray(rows) ? rows.join('/') : ''; if (key === (fog ? fog.key : '')) return; const was = fog; fog = null;
+      if (key) { const c = document.createElement('canvas'); c.width = map.w; c.height = map.h; const q = c.getContext('2d'); for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) { const k = (rows[y] || '')[x]; if (k !== '2') { q.fillStyle = k === '1' ? 'rgba(9,9,18,.62)' : VOID; q.fillRect(x, y, 1, 1); } } fog = { c, key }; }
+      if (!first && was && fog && !calm()) { fogWas = was; fogAt = now(); alive(fogAt + 650); } else fogWas = null;
+    }
     function state(s) {
       if (!s || !Array.isArray(s.tokens)) return; const m = typeof s.map === 'object' && s.map ? s.map : typeof MAPS !== 'undefined' ? MAPS[s.map] : null; if (!m) return;
       const first = map !== m, turned = !st || st.turn !== s.turn; st = s;
       if (first) { map = m; still = null; toks.clear(); fxs = []; floats = []; placed = false; doors = { ...(s.doors || {}) }; }
       else { const want = s.doors || {}; for (const k of new Set([...Object.keys(doors), ...Object.keys(want)])) if (!!doors[k] !== !!want[k]) { const [x, y] = k.split(',').map(Number); setDoor(x, y, !!want[k]); } }
-      const at = now(), here = new Set();
+      mist(s.fog, first); const at = now(), here = new Set();
       for (const d of s.tokens) {
         if (!seen(d)) continue; here.add(d.id); let t = toks.get(d.id);
         if (!t || t.gone) { t = fresh(d); toks.set(d.id, t); if (pendingSpawn.has(d.id) && !calm()) { t.born = at; alive(at + 500); } }
@@ -205,6 +212,7 @@
       if (!still || (!glide && !pinch)) picture(Math.round(cam.z)); // while zooming the old picture is stretched
       const z = cam.z, ox = Math.round(W / 2 - cam.x * z), oy = Math.round(H / 2 - cam.y * z), X = (x) => ox + x * z, Y = (y) => oy + y * z;
       if (still.z === z) g.drawImage(still.c, ox, oy); else g.drawImage(still.c, ox, oy, map.w * z, map.h * z);
+      if (fog) { g.imageSmoothingEnabled = false; g.drawImage(fog.c, ox, oy, map.w * z, map.h * z); const p = (t - fogAt) / 600; if (fogWas && p < 1) { g.globalAlpha = 1 - p; g.drawImage(fogWas.c, ox, oy, map.w * z, map.h * z); g.globalAlpha = 1; } else fogWas = null; g.imageSmoothingEnabled = true; }
       if (reach && reach.length) area(z, X, Y);
       for (const d of doorsAt) { const p = (t - d.t0) / 500; if (p < 1) { g.globalAlpha = 1 - p; g.strokeStyle = GOLD; g.lineWidth = z * 0.08; round(g, X(d.x) - z * p * 0.3, Y(d.y) - z * p * 0.3, z * (1 + p * 0.6), z * (1 + p * 0.6), z * 0.15); g.stroke(); g.globalAlpha = 1; } }
       doorsAt = doorsAt.filter((d) => t - d.t0 < 500);

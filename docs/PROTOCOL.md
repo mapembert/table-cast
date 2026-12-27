@@ -68,6 +68,7 @@ Game.load(obj, { rand, now })
 { phase: 'explore' | 'battle', map, round, doors: { 'x,y': true /* open */ },
   tokens: [{ id, side: 'hero'|'monster', kind, name, color, x, y, down, hurt: 0..3 /* how wounded */, hp, max }],
   // hp and max of a monster go to the DM only. Tokens the DM hid (hidden: true) go to the DM only.
+  fog: ['0012...' for each row] /* 0 never seen, 1 seen before, 2 in view now. Not for the DM, who sees everything. A monster out of view is hidden for everybody else */,
   order: [{ id, roll, late /* moved to the bottom by Hold */, held /* still has the rest of a turn */ }], turn: id | null, next: id | null, need: [ids that still have to roll initiative],
   me: { ...hero only: moveLeft, speed, acted, uses: { key: left }, reach: [[x,y]...] /* squares I can move to now */, queue, conditions: [], canHold, held: { left, acted } | null },
   dm: { ...DM only: pending: [ROLL waiting for a decision], canUndo } }
@@ -89,9 +90,9 @@ Rules for the MVP: movement is orthogonal and diagonal at 1 a square, never thro
 4-digit codes. 1 to 6 heroes, one DM seat, up to 4 TVs. A room is made by a DM (`/dm`) or a TV (`/tv`); in a TV-made room, the first device to ask for the empty DM seat gets it. The DM gets a private **key**: 6 letters and digits without look-alikes. Anyone with the key can take the DM seat on another device. **The key is sent to the DM only**, and wrong tries are limited like wrong codes. Each device keeps a secret token in `localStorage` and comes back with it after sleep, a lost connection or a server restart. Heroes stay when their player is away; only the DM or the player removes one. Rooms are saved to `TC_DATA/rooms/<code>.json` (write, then rename) within 2 s of a change and on SIGTERM, loaded at start, and dropped after 30 days unused.
 
 ### Page to server
-`{t:'host',as:'dm'|'tv'}` · `{t:'watch',code}` · `{t:'peek',code}` (is there such a room, and which colors and classes are taken) · `{t:'join',code,name,cls,color}` · `{t:'dm',code}` (empty seat) or `{t:'dm',key}` · `{t:'back',tok}` · `{t:'act',...}` (an action above) · `{t:'kick',id}` (DM) · `{t:'leave'}`
+`{t:'host',as:'dm'|'tv',name}` (`name`: optional, up to 24) · `{t:'name',name}` (DM: names the game) · `{t:'games',toks:[up to 12]}` (without a seat: what is going on in the games this device has a seat in) · `{t:'watch',code}` · `{t:'peek',code}` (is there such a room, and which colors and classes are taken) · `{t:'join',code,name,cls,color}` · `{t:'dm',code}` (empty seat) or `{t:'dm',key}` · `{t:'back',tok}` · `{t:'act',...}` (an action above) · `{t:'kick',id}` (DM) · `{t:'leave'}`
 ### Server to page
-`{t:'you',role:'hero'|'dm'|'tv',id,code,tok,key}` (`key`: DM only) · `{t:'room',code,base,dm:bool,heroes:[{id,name,cls,color,away}],tvs}` · `{t:'s',...view}` after every change · `{t:'ev',ev}` before the state it led to · `{t:'peek',code,ok,colors,cls}` · `{t:'err',code}`: `room full key taken name slow` or an action's code · `{t:'bye'}`
+`{t:'you',role:'hero'|'dm'|'tv',id,code,tok,key}` (`key`: DM only) · `{t:'games',list:[{ok,code,name,role,hero,cls,color,heroes,here,dm,battle}]}` in the order asked, or `{ok:false}` for a seat that is gone · `{t:'room',code,name,base,dm:bool,heroes:[{id,name,cls,color,away}],tvs}` · `{t:'s',...view}` after every change · `{t:'ev',ev}` before the state it led to · `{t:'peek',code,ok,name,colors,cls}` · `{t:'err',code}`: `room full key taken name slow` or an action's code · `{t:'bye'}`
 
 `base` is the address for the QR code: the launcher's public link if there is one, else this server's Wi-Fi address if the page came from `localhost` or a home address, else null (use `location.origin`). The host at panta.wiki sets `cf-connecting-ip`; then `base` is null.
 

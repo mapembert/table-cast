@@ -81,7 +81,7 @@
     const master = $('.master', el); master.hidden = !!room.dm; $('.join', el).classList.toggle('two', !room.dm); // the DM's square goes away once somebody has the seat; it never holds the private key
     square(el, `${address()}/?code=${room.code}`); square(master, `${address()}/dm?code=${room.code}`); const [at, digit] = master.querySelectorAll('.where b'); setText(at, plain() + '/dm'); setText(digit, room.code);
     function square(box, link) { const scan = $('.scan', box); if (scan.dataset.link === link) return; scan.dataset.link = link; let svg = ''; try { svg = QR.svg(link); } catch (e) { console.error(e); } scan.innerHTML = svg; scan.hidden = $('.big', box).hidden = !svg; }
-    setText($('.where b', el), plain()); const digits = $('.code', el); if (digits.textContent !== String(room.code)) digits.innerHTML = [...String(room.code)].map((c) => `<b>${+c}</b>`).join('');
+    setText($('.how h1', el), room.name ? `Join ${room.name}` : 'Join the game'); setText($('.where b', el), plain()); const digits = $('.code', el); if (digits.textContent !== String(room.code)) digits.innerHTML = [...String(room.code)].map((c) => `<b>${+c}</b>`).join('');
     const box = $('.heroes', el), list = room.heroes || []; box.style.setProperty('--n', Math.max(4, list.length)); box.classList.toggle('many', list.length > 4); while (box.children.length > Math.max(list.length, 1)) box.lastChild.remove();
     if (!list.length) { if (!box.querySelector('.none')) { box.innerHTML = '<p class="none">Who is first? Up to 6 heroes can join.</p>'; } }
     else { const none = $('.none', box); if (none) none.remove(); list.forEach((h, i) => { let c = box.children[i]; if (!c) { c = make('hero', '<div class="face"></div><div><b></b><span></span></div>'); box.append(c); } c.style.setProperty('--c', hexOf(h.color)); c.classList.toggle('off', !!h.away); face(c.firstChild, h.cls, h.color, h.name); setText($('b', c), h.name); setText($('span', c), h.away ? 'Away' : (S.CLASSES[h.cls] || {}).name || ''); }); }
@@ -180,10 +180,10 @@
   const ERR = { room: 'No game with that code. Try again.', full: 'That game has enough TVs.', slow: 'Too many tries. Wait a minute.' };
   const on = {
     you(m) { wanted = null; if (m.code !== code) { code = String(m.code); st = room = null; begun = false; show = null; wait('Getting the game'); } if (!DEMO) { history.replaceState(null, '', `${location.pathname}?code=${code}`); NET.awake(); } },
-    room(m) { room = { code: m.code, base: m.base, dm: m.dm, dmAway: m.dmAway, heroes: m.heroes || [] }; code = String(m.code); screens(); },
+    room(m) { room = { code: m.code, name: typeof m.name === 'string' ? m.name : '', base: m.base, dm: m.dm, dmAway: m.dmAway, heroes: m.heroes || [] }; code = String(m.code); screens(); },
     s(m) {
-      if (!m || !Array.isArray(m.tokens)) return; const { phase, map, round, doors, tokens, order, turn, next, need } = m; // nothing else is kept, whatever arrives
-      st = { phase, map, round, doors: doors || {}, tokens: tokens.filter((t) => !t.hidden).map((t) => (t.side === 'hero' ? t : { ...t, hp: undefined, max: undefined })), order: order || [], turn, next, need: need || [] }; if (view !== 'begin' && view !== 'pad') screens();
+      if (!m || !Array.isArray(m.tokens)) return; const { phase, map, round, doors, tokens, order, turn, next, need, fog } = m; // nothing else is kept, whatever arrives
+      st = { phase, map, round, doors: doors || {}, fog, tokens: tokens.filter((t) => !t.hidden).map((t) => (t.side === 'hero' ? t : { ...t, hp: undefined, max: undefined })), order: order || [], turn, next, need: need || [] }; if (view !== 'begin' && view !== 'pad') screens();
       for (const id of newcomers) { const t = tok(id); if (t) feed(t.side === 'hero' ? `${t.name} joins the party` : `${t.name} appears!`, tint(t)); } newcomers.clear();
     },
     ev(ev) {

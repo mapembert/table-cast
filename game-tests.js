@@ -73,8 +73,8 @@ const TESTS = [
     drop(p, true); assert.deepEqual(evs(g).map((x) => x.ev.e), ['hit', 'down']); assert.deepEqual([tok(g, m).hp, tok(g, m).down, tok(g, m, null).hp], [0, true, undefined]); no(g, 'down', 'h1', { a: 'use', key: 'flail', target: m }); no(g, 'bad', 'h1', { a: 'use', key: 'flail', target: 'h2' });
   }],
   ['range and a clear line', () => {
-    const g = make('rooms', ['wizard']), m = spawn(g, 'ogre', 7, 2); put(g, 'h1', 3, 2); no(g, 'blocked', 'h1', { a: 'use', key: 'firebolt', target: m }); no(g, 'far', 'h1', { a: 'use', key: 'dagger', target: m });
-    ok(g, 'dm', { a: 'door', x: 5, y: 2 }); ok(g, 'h1', { a: 'use', key: 'firebolt', target: m }); put(g, 'h1', 4, 1); ok(g, 'dm', { a: 'decide', roll: pend(g)[0].n, ok: false }); put(g, m, 6, 1); no(g, 'blocked', 'h1', { a: 'use', key: 'firebolt', target: m });
+    const g = make('rooms', ['wizard']), m = spawn(g, 'ogre', 7, 2), show = () => ok(g, 'dm', { a: 'hide', id: m, on: false }); put(g, 'h1', 3, 2); no(g, 'bad', 'h1', { a: 'use', key: 'firebolt', target: m }); show(); no(g, 'blocked', 'h1', { a: 'use', key: 'firebolt', target: m }); no(g, 'far', 'h1', { a: 'use', key: 'dagger', target: m });
+    ok(g, 'dm', { a: 'door', x: 5, y: 2 }); ok(g, 'h1', { a: 'use', key: 'firebolt', target: m }); put(g, 'h1', 4, 1); ok(g, 'dm', { a: 'decide', roll: pend(g)[0].n, ok: false }); put(g, m, 6, 1); show(); no(g, 'blocked', 'h1', { a: 'use', key: 'firebolt', target: m });
     for (const map of ['rooms', 'corner', 'hall']) { const h = make(map); for (let i = 0; i < 80; i++) for (let j = 0; j < 80; j++) { const a = { x: i % 11, y: i / 11 | 0 }, b = { x: j % 11, y: j / 11 | 0 }; if (h.open(a.x, a.y) && h.open(b.x, b.y)) assert.equal(h.clear(a, b), h.clear(b, a)); } }
     assert.equal(make('corner').clear({ x: 2, y: 2 }, { x: 3, y: 1 }), false);
   }],
@@ -144,6 +144,15 @@ const TESTS = [
     assert(sees()); assert(g.view('dm').order.some((o) => o.id === gob)); assert(g.drain().some((e) => e.to === null && e.ev.e === 'spawn' && e.ev.id === gob)); if (tok(g, 'h1').x === 4) { ok(g, 'dm', { a: 'undo' }); assert.equal(canon(g.save().d), before); assert(!sees()); }
     const h = new Game({ map: 'den', maps: { den }, rand: dice(4), now: 0 }), id = h.monsters.find((t) => t.kind === 'goblin').id; h.addHero('h1', { name: 'A', cls: 'fighter', color: 0 }); ok(h, 'dm', { a: 'hide', id, on: false }); ok(h, 'dm', { a: 'hide', id, on: true }); put(h, 'h1', 8, 3); ok(h, 'dm', { a: 'hp', id: 'h1', by: -1 }); assert.equal(tok(h, id).hidden, true); // hidden by the DM: stays so
   }],
+  ['fog of war: dark, seen before, in view', () => {
+    const g = make('rooms', []), far = spawn(g, 'ogre', 9, 3); g.drain(); g.addHero('h1', { name: 'A', cls: 'fighter', color: 0 }); const fog = (x, y) => g.view(null).fog[y][x], sees = (id) => !!tok(g, id, null); assert.equal(g.view('dm').fog, undefined); assert(sees('h1') && !sees(far) && tok(g, far).hidden);
+    assert.deepEqual([fog(1, 1), fog(0, 0), fog(5, 2), fog(9, 3), fog(10, 3)], ['2', '2', '2', '0', '0']); assert(!g.view('h1').me.reach.some(([x, y]) => fog(x, y) === '0')); put(g, 'h1', 4, 2); g.drain(); ok(g, 'h1', { a: 'door', x: 5, y: 2 }); assert.equal(fog(9, 2), '2'); put(g, 'h1', 6, 2); assert(sees(far)); assert.equal(g.monsters.length, 1);
+    put(g, 'h1', 6, 2); g.drain(); ok(g, 'dm', { a: 'move', id: far, x: 7, y: 3 }); assert(sees(far)); put(g, 'h1', 1, 4); assert(!sees(far)); assert.equal(fog(9, 3), '1'); assert.equal(tok(g, far).hidden, true); g.drain(); // seen before: the room is dim and the ogre is gone from sight, but not for the DM
+    ok(g, 'dm', { a: 'move', id: far, x: 8, y: 3 }); assert(g.drain().every((e) => e.to === 'dm')); const h = Game.load({ ...g.save(), d: { ...g.save().d, seen: undefined } }, { rand: dice(1), maps }); assert.equal(h.view(null).fog[1][1], '2'); assert.equal(h.view(null).fog[3][9], '0'); // an old save
+    put(g, 'h1', 7, 1); assert(sees(far)); g.drain(); ok(g, 'dm', { a: 'move', id: far, x: 3, y: 2, free: true }); assert(!sees(far)); assert(g.drain().filter((e) => e.to !== 'dm').every((e) => e.ev.e === 'gone')); // dragged into the dark: only the DM knows where
+    ok(g, 'dm', { a: 'hide', id: far, on: false }); assert(sees(far)); ok(g, 'dm', { a: 'hp', id: 'h1', by: -1 }); assert(sees(far)); ok(g, 'dm', { a: 'hide', id: far, on: true }); put(g, 'h1', 2, 2); assert(!sees(far)); // shown or hidden by hand: so it stays
+    put(g, 'h1', 1, 1); g.drain(); const n = spawn(g, 'goblin', 9, 1); assert(!sees(n)); assert(!JSON.stringify(g.drain().filter((e) => e.to !== 'dm')).includes(n));
+  }],
   ['undo: many steps, and never who has joined', () => {
     const g = make('rooms', ['fighter', 'cleric']), m = spawn(g, 'ogre', 4, 3), past = [], strip = () => canon(g.save().d); const step = (who, o) => { past.push(strip()); ok(g, who, o); };
     put(g, 'h1', 3, 3); step('dm', { a: 'battle' }); step('h1', { a: 'init' }); step('h2', { a: 'init' }); while (g.view('dm').turn !== 'h1') step('dm', { a: 'next' }); step('h1', { a: 'use', key: 'flail', target: m }); step('dm', { a: 'decide', roll: pend(g)[0].n, ok: true }); step('h1', { a: 'move', x: 4, y: 2 }); step('h1', { a: 'door', x: 5, y: 2 }); step('dm', { a: 'hp', id: 'h1', by: -99 }); step('dm', { a: 'hide', id: m, on: true }); step('dm', { a: 'remove', id: m }); step('dm', { a: 'peace' }); for (let i = 0; i < 12; i++) step('dm', { a: 'hp', id: 'h2', by: i % 2 ? 1 : -1 });
@@ -167,9 +176,15 @@ function fuzz(name, seed, turns) {
   const core = () => { const d = g.save().d; for (const t of Object.values(d.tokens)) delete t.queue; return canon(d); }; // plans are not part of undo
   const ids = () => Object.keys(g.d.tokens), foes = () => g.monsters.map((t) => t.id), heroes = () => g.heroes.map((t) => t.id);
   // Events since the last look never name a monster that is hidden, or was until it was removed. Only 'gone' does, when it hides.
-  const leaks = (before) => {
+  const leaks = (before, moved = false) => { // moved: more happened than one step
     const hidden = g.monsters.filter((t) => t.hidden).map((t) => t.id), secret = [...hidden, ...before.filter((id) => !g.find(id))];
-    for (const { to, ev } of g.drain()) if (to !== 'dm' && !(ev.e === 'gone' && hidden.includes(ev.id))) for (const id of secret) assert(!JSON.stringify(ev).includes(`"${id}"`), 'leak ' + JSON.stringify(ev));
+    // One that was in view may be named until it is gone, but never the squares it went to out of view.
+    const inView = new Set(hidden.filter((id) => !before.includes(id))), view = g.inView;
+    for (const { to, ev } of g.drain()) if (to !== 'dm') {
+      if (ev.e === 'gone' && hidden.includes(ev.id)) { inView.delete(ev.id); continue; }
+      if (ev.e === 'move' && inView.has(ev.id) && !moved) assert(ev.path.slice(1).every((c) => view.has(String(c))), 'walks in the dark ' + JSON.stringify(ev));
+      for (const id of secret) assert(inView.has(id) || !JSON.stringify(ev).includes(`"${id}"`), 'leak ' + JSON.stringify(ev));
+    }
     return secret;
   };
   const action = (who) => {
@@ -180,7 +195,7 @@ function fuzz(name, seed, turns) {
     return pick([{ a: r() < 0.5 ? 'battle' : 'next' }, { a: r() < 0.2 ? 'peace' : 'next' }, { a: 'move', id, ...xy(), free: r() < 0.5 }, { a: 'move', id: pick(foes()), ...xy() }, { a: 'door', ...door() }, { a: 'hp', id, by: R(25) - 12 }, { a: 'spawn', kind: pick(['goblin', 'skeleton', 'ogre']), ...xy() }, { a: r() < 0.4 ? 'remove' : 'hide', id: pick(foes()), on: r() < 0.5 }, { a: 'hide', id: pick(foes()), on: r() < 0.5 }, { a: 'use', id, ...(o ? use(o) : {}) }, { a: 'use', id, ...(o ? use(o) : {}) }, { a: 'init', id: pick(g.d.need) }, { a: 'decide', roll: roll ? roll.n : 1, ok: r() < 0.7 }, { a: 'decide', roll: roll ? roll.n : 1, ok: r() < 0.7 }, { a: 'dice', d: '1d20', secret: true }]);
   };
   for (let i = 0; i < turns; i++) {
-    const n = heroes().length; let hiddenBefore = g.monsters.filter((t) => t.hidden).map((t) => t.id), quiet = false;
+    const n = heroes().length; let hiddenBefore = g.monsters.filter((t) => t.hidden).map((t) => t.id), quiet = false, undone = false;
     if (r() < 0.01 || !n) {
       if (n && (n >= 6 || r() < 0.5)) g.removeHero(pick(heroes())); else g.addHero('h' + nextId++, { name: 'H' + nextId, cls: pick(CLS), color: R(6) }); past = [];
     } else {
@@ -191,24 +206,25 @@ function fuzz(name, seed, turns) {
       else if (core() !== was) past.push(was); else assert.equal(g.undo.length, steps, 'an undo step that does nothing');
       count.hits += evts.filter((x) => x.ev.e === 'hit').length;
       // Every walk is a real one, and the shortest.
-      for (const { ev } of evts) if (ev.e === 'move' && D[ev.id] && msg.free !== true) {
+      const walks = []; for (const { to, ev } of evts) if (ev.e === 'move') { const w = walks[walks.length - 1]; if (to === 'dm' && w && w.id === ev.id && String(w.path[w.path.length - 1]) === String(ev.path[0])) w.path = [...w.path, ...ev.path.slice(1)]; else walks.push({ ...ev }); } // in two parts when it goes out of sight
+      for (const ev of walks) if (D[ev.id] && msg.free !== true) {
         const T = (x, y) => map.tiles[y][x]; let cost = 0; ev.path.slice(1).forEach(([x, y], j) => { const [a, b] = ev.path[j]; assert.equal(Math.max(Math.abs(a - x), Math.abs(b - y)), 1); assert(g.open(x, y)); if (a !== x && b !== y) assert(g.open(a, y) && g.open(x, b), 'cut a corner'); cost += T(x, y) === '~' ? 2 : 1; });
         assert.equal(cost, D[ev.id][ev.path[ev.path.length - 1]]); if (left !== null) assert(cost <= left);
       }
       if (r() < 0.15 && past.length && !(msg.a === 'go' && code)) { // undo some steps, in a loaded copy and sometimes for real
         const k = 1 + R(Math.min(past.length, 25, g.undo.length)), h = Game.load(g.save(), { rand: dice(1), maps: all }), plain = (x) => { const d = x.save().d; for (const t of Object.values(d.tokens)) delete t.queue; return canon(d); }; let same = g.undo.length >= past.length || g.undo.length === 40;
         for (let j = 1; j <= k && same; j++) { assert.equal(h.act('dm', { a: 'undo' }), null); assert.equal(plain(h), past[past.length - j], 'undo ' + j); count.undo++; }
-        if (r() < 0.3) { leaks(hiddenBefore); hiddenBefore = g.monsters.filter((t) => t.hidden).map((t) => t.id); assert.equal(g.act('dm', { a: 'undo' }), null); assert.equal(core(), past.pop()); }
+        if (r() < 0.3) { leaks(hiddenBefore); undone = true; hiddenBefore = g.monsters.filter((t) => t.hidden).map((t) => t.id); assert.equal(g.act('dm', { a: 'undo' }), null); assert.equal(core(), past.pop()); }
       }
     }
     // ---- what must always be true ----
     const dv = g.view('dm'), solid = dv.tokens.filter((t) => t.side === 'hero' || !t.down); assert.equal(new Set(solid.map((t) => t.x + ',' + t.y)).size, solid.length, 'two on one square');
     for (const t of dv.tokens) { const c = map.tiles[t.y][t.x]; assert(c === '.' || c === '~' || (c === '+' && dv.doors[t.x + ',' + t.y]), 'in a wall'); assert(Number.isInteger(t.hp) && t.hp >= 0 && t.hp <= t.max); }
     if (dv.phase === 'battle') { const up = dv.order.filter((o) => !dv.tokens.find((t) => t.id === o.id).down); if (dv.round > 0) assert(up.length ? up.some((o) => o.id === dv.turn) : dv.turn === null, 'nobody has the turn'); else assert(dv.need.length || !up.length, 'should have started'); } else assert(!dv.turn && !dv.order.length && !dv.need.length);
-    const secret = leaks(hiddenBefore);
+    const secret = leaks(hiddenBefore, undone);
     for (const who of quiet && i % 10 ? [] : [null, ...heroes()]) {
       const v = g.view(who), s = JSON.stringify(v); for (const id of secret) assert(!s.includes(`"${id}"`), 'leak in view'); assert(!v.dm && !s.includes('hidden')); for (const t of v.tokens) if (t.side === 'monster') assert(!('hp' in t) && !('max' in t));
-      if (!who || !v.me.reach.length) continue; const D = distances(g, map, who, true), taken = new Set(v.tokens.filter((t) => t.side === 'hero' || !t.down).map((t) => t.x + ',' + t.y)); assert.deepEqual(v.me.reach.map(String).sort(), Object.keys(D).filter((k) => D[k] > 0 && D[k] <= v.me.moveLeft && !taken.has(k)).sort(), 'reach');
+      if (!who || !v.me.reach.length) continue; const D = distances(g, map, who, true), taken = new Set(v.tokens.filter((t) => t.side === 'hero' || !t.down).map((t) => t.x + ',' + t.y)); assert.deepEqual(v.me.reach.map(String).sort(), Object.keys(D).filter((k) => D[k] > 0 && D[k] <= v.me.moveLeft && !taken.has(k) && v.fog[k.split(',')[1]][k.split(',')[0]] !== '0').sort(), 'reach');
     }
     if (i % 25 === 0) { // a restart in the middle changes nothing, and the same dice give the same game
       const save = JSON.parse(JSON.stringify(g.save())), size = JSON.stringify(save).length; stats.size = Math.max(stats.size || 0, size); assert(size < 100000, 'save is big: ' + size); const a = Game.load(save, { rand: dice(i), maps: all }), b = Game.load(save, { rand: dice(i), maps: all }); assert.deepEqual(a.save(), save); for (const who of [null, 'dm', ...heroes()]) assert.deepEqual(a.view(who), g.view(who));

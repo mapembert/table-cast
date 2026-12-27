@@ -5,7 +5,7 @@
   const $ = (s) => document.querySelector(s), lib = (n) => window[n];
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const DEMO = new URLSearchParams(location.search).get('demo');
-  const ASKED = (/^\d{4}$/.exec(new URLSearchParams(location.search).get('code') || '') || [''])[0]; // from the DM square on the TV
+  let ASKED = (/^\d{4}$/.exec(new URLSearchParams(location.search).get('code') || '') || [''])[0]; // from the DM square on the TV
   const GAP = 600; // ms. After a big button did its work, or its meaning changed, a second tap this soon does nothing.
   let net = window.NET;
 
@@ -192,7 +192,7 @@
     if (note && note.stop) { put($('#enter'), `<div class="box"><h1>${esc(note.title)}</h1><p class="big">${esc(note.text)}</p>${note.btns.map(([d, w], i) => `<button type="button" class="wide${i ? '' : ' gold'}" data-do="${d}">${esc(w)}</button>`).join('')}</div>`); return; }
     put($('#enter'), `<div class="box"><h1>Table Cast</h1><p class="big">Run the game as dungeon master</p>
       ${note ? `<p class="note" role="alert">${esc(note.text)}${note.back ? ' <button type="button" data-do="goback">Go back to my game</button>' : ''}</p>` : ''}
-      ${ASKED ? `<form data-form="code"><input type="hidden" id="incode" value="${ASKED}"><button class="wide gold start">Run game ${ASKED}</button></form>` : `<button type="button" class="wide gold start" data-do="host">Start a new game</button>
+      ${ASKED ? `<form data-form="code"><input type="hidden" id="incode" value="${ASKED}"><button class="wide gold start">Run game ${ASKED}</button></form>` : `<form data-form="host" class="first"><button class="wide gold start" data-k="host">Start a new game</button><label for="gname">Its name, if you want one</label><input id="gname" data-k="gname" maxlength="24" autocomplete="off" placeholder="The Lost Crypt"></form>
       <form data-form="code"><h2><label for="incode">Is there a room code already?</label></h2><p>For example on the TV. You get the empty seat.</p><div class="line"><input id="incode" data-k="incode" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="1234"><button>Run this game</button></div></form>`}
       <form data-form="key"><h2><label for="inkey">Moving to this device?</label></h2><p>Type the private key from your other device.</p><div class="line"><input id="inkey" data-k="inkey" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC234"><button>Take over</button></div></form>
       <p class="players"><button type="button" data-do="home"><svg class="home" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M6 9.5V20h12V9.5M10 20v-6h4v6"/></svg> Home page</button></p></div>`);
@@ -213,11 +213,11 @@
       free(); paint();
     },
     lost() { line = false; failed = true; paint(); },
-    you(m) { const same = me && me.code === m.code; if (!same) { out(); note = null; } me = m; lastKey = m.key || lastKey; checking = null; note = null; if (!wantKey) backKey = null; const f = $('#enter'); f.innerHTML = ''; f._html = null; net.awake(); paint(); },
+    you(m) { if (ASKED) { ASKED = ''; history.replaceState(null, '', location.pathname); } const same = me && me.code === m.code; if (!same) { out(); note = null; } me = m; lastKey = m.key || lastKey; checking = null; note = null; if (!wantKey) backKey = null; const f = $('#enter'); f.innerHTML = ''; f._html = null; net.awake(); paint(); },
     room(m) { const was = room; room = m; if (was) for (const h of m.heroes) if (!was.heroes.some((x) => x.id === h.id)) say(`<b>${esc(h.name)}</b> joined`); if (view === 'invite' || view === 'people') paintDlg(); paint(); },
     s(m) {
       const was = s; s = m; sent = null; if (gates.undo) gates.undo.busy = 0;
-      for (const c of coming.splice(0)) { const t = token(c.id); if (!t) say(`<b>${esc(c.name)}</b> left the map`); else if (t.side === 'monster') say(`<b>${esc(t.name)}</b> ${t.hidden ? 'is hidden now' : c.was ? 'can be seen now' : 'appeared'}`); }
+      for (const c of coming.splice(0)) { const t = token(c.id); if (!t) say(`<b>${esc(c.name)}</b> left the map`); else if (t.side === 'monster') say(`<b>${esc(t.name)}</b> ${t.hidden ? 'is out of sight' : c.was ? 'can be seen now' : 'appeared'}`); }
       const t = token(s.turn); if (was && was.turn !== s.turn && t && t.side === 'monster' && !mode && !ask && !typing() && matchMedia('(min-width: 760px)').matches) sel = t.id; // its actions are ready
       paint(); // first: a hidden box has no size for the map
       if (!board && lib('BOARD')) try { board = BOARD.create($('#board'), { mode: 'dm', onTap }); } catch (e) { console.error(e); }
@@ -277,7 +277,7 @@
     let body = '';
     if (view === 'invite') {
       const url = `${base()}/?code=${me.code}`, dm = `${base()}/dm#key=${me.key}`, link = (u, k) => `<div class="line"><span class="url">${esc(u)}</span><button type="button" data-do="copy" data-copy="${esc(u)}" data-k="copy-${k}">Copy</button></div>`;
-      body = `${showKey ? '' : `<section class="inv"><h3>For players</h3>${qr(url)}<b class="huge">${esc(me.code)}</b><p>Scan it, type the code on the home page, or send this link:</p>${link(url, 'p')}<h3>For the TV</h3>${link(`${base()}/tv?code=${me.code}`, 't')}</section>`}
+      body = `${showKey ? '' : `<form data-form="title" class="title"><label for="title">Name of this game</label><div class="line"><input id="title" data-k="title" maxlength="24" autocomplete="off" placeholder="No name yet" value="${esc(room ? room.name || '' : '')}"><button data-k="titlego">Save</button></div></form><section class="inv"><h3>For players</h3>${qr(url)}<b class="huge">${esc(me.code)}</b><p>Scan it, type the code on the home page, or send this link:</p>${link(url, 'p')}<h3>For the TV</h3>${link(`${base()}/tv?code=${me.code}`, 't')}</section>`}
         <section class="inv private"><h3>For the dungeon master</h3>${showKey ? `<p class="warn">Not for players. Whoever has this runs the game.</p>${qr(dm)}<b class="huge">${esc(me.key)}</b><p>Scan it with your other device, or open this link there. The game then moves to it.</p>${link(dm, 'd')}<button type="button" class="wide" data-do="hidekey" data-k="key">Hide it</button>` : `<p>Run the game from another device. Private: not for players or the TV.</p><button type="button" class="wide" data-do="showkey" data-k="key">Show the DM square and link</button>`}</section>`;
     } else if (view === 'people') {
       const list = room ? room.heroes : [];
@@ -308,7 +308,7 @@
   const DO = {
     copy(el) { copyText(el.dataset.copy).then((ok) => toast(ok ? 'Link copied' : 'Could not copy. Press and hold the link instead.')); },
     home() { if (!DEMO) location.href = './?home'; }, // the DM seat stays: /dm comes back to it
-    host() { note = null; net.send({ t: 'host', as: 'dm' }); }, fresh() { note = null; lastKey = null; }, retake() { net.send({ t: 'dm', key: lastKey }); }, goback() { net.send({ t: 'dm', key: backKey }); }, again() { note = null; started = false; net.connect(); },
+    fresh() { note = null; lastKey = null; }, retake() { net.send({ t: 'dm', key: lastKey }); }, goback() { net.send({ t: 'dm', key: backKey }); }, again() { note = null; started = false; net.connect(); },
     invite() { openDlg('invite'); }, people() { openDlg('people'); }, monster() { openDlg('monster'); }, dice() { openDlg('dice'); }, log() { openDlg('log'); }, closedlg: closeDlg,
     hit() { decide(true); }, miss() { decide(false); }, next, undo,
     pick(b) { const id = b.dataset.id; if (mode && mode.k === 'target' && token(id) && b.closest('#order')) { onTap(token(id).x, token(id).y, id); return; } sel = sel === id && !mode ? null : id; mode = null; ask = null; if (sel && board) board.focus(sel); if (sel) setTimeout(() => $('#panel').scrollIntoView({ block: 'nearest' }), 0); },
@@ -344,7 +344,9 @@
   });
   document.addEventListener('submit', (e) => {
     e.preventDefault(); const f = e.target.dataset.form; if (!f) return; if (!line) { toast('No connection yet'); return; }
-    if (f === 'code') { const c = $('#incode').value.trim(); if (!/^\d{4}$/.test(c)) note = { text: 'A room code has 4 digits.' }; else if (enterOnce()) { note = null; net.send({ t: 'dm', code: c }); } }
+    if (f === 'title') { if (net.send({ t: 'name', name: $('#title').value })) toast($('#title').value.trim() ? 'Name saved' : 'Name removed'); return; }
+    if (f === 'host') { if (enterOnce()) { note = null; net.send({ t: 'host', as: 'dm', name: $('#gname').value }); } }
+    else if (f === 'code') { const c = $('#incode').value.trim(); if (!/^\d{4}$/.test(c)) note = { text: 'A room code has 4 digits.' }; else if (enterOnce()) { note = null; net.send({ t: 'dm', code: c }); } }
     else { const k = cleanKey($('#inkey').value); if (k.length !== 6) note = { text: 'The private key has 6 letters and digits.' }; else if (enterOnce()) { note = null; net.send({ t: 'dm', key: k }); } }
     paint();
   });

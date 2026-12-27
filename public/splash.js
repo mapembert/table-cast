@@ -1,5 +1,6 @@
 // Table Cast: the first page everybody sees. Global `SPLASH`, styles in splash.css. Works without ART and S, only plainer.
 //   const stop = SPLASH.show(el, { onJoin(code) })   fills el; stop() ends the animation and empties el.
+//   stop.games(list, onOpen(game))   shows this device's own games (from NET.games) above the rest; call it again when they change.
 // The scene is painted small, one canvas pixel for each art pixel, and enlarged by a whole number: sharp everywhere and very cheap.
 window.SPLASH = (() => {
   'use strict';
@@ -135,7 +136,7 @@ window.SPLASH = (() => {
     const form = mk('form', 'splash-card splash-form'), row = mk('div', 'splash-row'), input = mk('input', 'splash-code'), go = mk('button', 'splash-go', 'Join'), msg = mk('p', 'splash-msg'), id = 'splash-join';
     form.noValidate = true; Object.assign(input, { type: 'text', inputMode: 'numeric', maxLength: 4, autocomplete: 'off', name: 'code', placeholder: '––––', enterKeyHint: 'go' }); input.setAttribute('pattern', '[0-9]*'); input.setAttribute('aria-labelledby', id); input.setAttribute('aria-describedby', id + '-help'); msg.setAttribute('role', 'alert'); go.type = 'submit';
     const top = mk('div', 'splash-top'); top.append(icon('join'), words('Join a game', 'Type the 4 digits shown on the TV or by the dungeon master.', id)); row.append(input, go); form.append(top, row, msg); join.append(joinSay, form); ways.append(start, join);
-    const back = mk('div', 'splash-back'); back.append(scene); root.append(back, h1, stage, ways); const credit = window.S && S.CREDIT; if (credit) root.append(mk('small', 'splash-credit', credit)); el.replaceChildren(root);
+    const back = mk('div', 'splash-back'); back.append(scene); const mine = mk('section', 'splash-mine'); mine.hidden = true; root.append(back, h1, stage, mine, ways); const credit = window.S && S.CREDIT; if (credit) root.append(mk('small', 'splash-credit', credit)); el.replaceChildren(root);
     input.oninput = () => { const v = input.value.replace(/\D/g, '').slice(0, 4); if (v !== input.value) input.value = v; msg.textContent = ''; };
     form.onsubmit = (e) => { e.preventDefault(); if (/^\d{4}$/.test(input.value)) { if (onJoin) onJoin(input.value); } else { msg.textContent = 'Type all 4 digits.'; input.focus(); } };
 
@@ -146,7 +147,7 @@ window.SPLASH = (() => {
 
     // Arrow keys, for a TV remote: to the nearest choice in that direction. Digits go to the code from anywhere.
     function keys(e) {
-      if (e.ctrlKey || e.altKey || e.metaKey) return; const now = document.activeElement, all = [tv, dm, input, go], dir = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key];
+      if (e.ctrlKey || e.altKey || e.metaKey) return; const now = document.activeElement, all = [...mine.querySelectorAll('button'), tv, dm, input, go], dir = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key];
       if (/^\d$/.test(e.key) && now !== input) { input.focus(); return; } if (!dir) return;
       if (!all.includes(now)) { e.preventDefault(); (phone.matches ? input : tv).focus(); return; }
       if (now === input && dir[0] && input.value && (dir[0] > 0 ? input.selectionEnd < input.value.length : input.selectionStart > 0)) return; // still inside the digits
@@ -169,7 +170,22 @@ window.SPLASH = (() => {
     const run = () => { cancelAnimationFrame(raf); raf = 0; if (!dead && seen && !document.hidden && !calm.matches) raf = requestAnimationFrame(loop); };
     const size = new ResizeObserver(fit), look = new IntersectionObserver((l) => { seen = l[l.length - 1].isIntersecting; run(); }); size.observe(root); size.observe(stage); look.observe(scene); document.addEventListener('visibilitychange', run); calm.addEventListener('change', run);
     fit(); run(); if (!phone.matches && window.top === window) tv.focus({ preventScroll: true }); // a remote can press Enter at once
-    return () => { if (dead) return; dead = true; cancelAnimationFrame(raf); size.disconnect(); look.disconnect(); document.removeEventListener('visibilitychange', run); document.removeEventListener('keydown', keys); calm.removeEventListener('change', run); phone.removeEventListener('change', order); root.remove(); };
+    // ---- my games: who is there now, so it is easy to see which one to join ----
+    let every = false, shown = '';
+    function games(list, onOpen) {
+      if (dead) return; const some = (g) => g.here + (g.dm ? 1 : 0), l = [...list].sort((a, b) => (some(b) > 0) - (some(a) > 0)), now = JSON.stringify([l, every]); if (now === shown) return; shown = now; // games with people in them first, then the last played
+      const at = [...mine.querySelectorAll('button')].indexOf(document.activeElement), box = mk('div', 'splash-games'); mine.hidden = !l.length; mine.replaceChildren(mk('h2', 'splash-say', l.length === 1 ? 'My game' : 'My games'), box);
+      for (const g of every ? l : l.slice(0, 3)) {
+        const b = mk('button', 'splash-card splash-game'), pic = canvas(24, 24), w = mk('span', 'splash-words'), c = window.S && S.CLASSES[g.cls]; b.type = 'button'; let face = null;
+        if (g.role === 'dm') face = icon('dm'); else { pic.className = 'splash-icon'; pic.setAttribute('aria-hidden', 'true'); art('token', pic.getContext('2d'), g.cls, 0, 0, 24, { anim: 'idle', t: 0, face: 1, color: g.color }); face = pic; }
+        const people = g.heroes ? `${g.here} of ${g.heroes} player${g.heroes === 1 ? '' : 's'} here` : 'No players yet', live = mk('span', some(g) ? 'splash-live' : '', some(g) ? `${people}${g.dm ? ', DM here' : ''}${g.battle ? ', in battle' : ''}` : g.heroes > 0 ? `Nobody here now, ${g.heroes} player${g.heroes === 1 ? '' : 's'}` : people);
+        w.append(mk('b', '', g.name || `Game ${g.code}`), mk('span', '', `${g.role === 'dm' ? 'You are the dungeon master' : `${g.hero}${c ? `, ${c.name}` : ''}`}${g.name ? ` · ${g.code}` : ''}`), live); b.append(face, w); b.onclick = () => onOpen(g); box.append(b);
+      }
+      if (l.length > 3 && !every) { const b = mk('button', 'splash-card splash-all', `Show all ${l.length}`); b.type = 'button'; b.onclick = () => { every = true; games(l, onOpen); }; box.append(b); }
+      if (at >= 0) (mine.querySelectorAll('button')[at] || input).focus({ preventScroll: true });
+    }
+    const stop = () => { if (dead) return; dead = true; cancelAnimationFrame(raf); size.disconnect(); look.disconnect(); document.removeEventListener('visibilitychange', run); document.removeEventListener('keydown', keys); calm.removeEventListener('change', run); phone.removeEventListener('change', order); root.remove(); };
+    stop.games = games; return stop;
   }
   return { show };
 })();
