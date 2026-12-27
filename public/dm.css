@@ -95,3 +95,4 @@ h1, h2, .total, .huge, .result b { font-variant-numeric: lining-nums; } /* last:
 .title .line, .first { margin-bottom: 14px; } .title .line input, .first input { font-size: 18px; letter-spacing: 0; text-transform: none; width: 100%; min-width: 0; } .first { display: grid; gap: 6px; } .first label { font-size: 15px; margin-top: 6px; }
 #roll:not(:empty) ~ #panel { display: none; } /* the attack comes first, in the same place: nothing moves under a finger */
 .edge { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0; } .edge button { min-height: 40px; font-size: 15px; } .edge [aria-pressed=true] { border-color: var(--gold); background: #41371f; }
+.wait4 { color: #a9c8ff; font-weight: 600; }

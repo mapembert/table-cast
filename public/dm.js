@@ -80,10 +80,11 @@
     paintRoll(); paintPanel(); paintOrder(); paintFoot(); paintMode(); paintLog(); marks();
   }
 
+  const canShield = (r) => !!(r.ok && r.dice && !r.crit && (s.dm.guards || []).includes(r.target));
   let shownRoll = null;
   function rollWords(r) {
     const by = token(r.by), to = token(r.target), a = actionOf(by, r.key), who = by ? by.name : r.name || 'Somebody', k = sheet(to);
-    return { by, to, a, who, whom: to ? to.name : r.target ? 'somebody' : '', what: (a && a.name) || r.label || 'Attack', ac: k ? k.ac : null, save: a && a.save, sure: a && !a.save && a.hit === null };
+    return { by, to, a, who, whom: to ? to.name : r.target ? 'somebody' : '', what: (a && a.name) || r.label || 'Attack', ac: k ? k.ac + ((s.dm.shields || []).includes(r.target) ? 5 : 0) : null, save: a && a.save, sure: a && !a.save && a.hit === null };
   }
   function paintRoll() {
     const list = pending(), r = list[0], g = gate('roll', r ? r.n : null), el = $('#roll');
@@ -92,8 +93,8 @@
     const math = w.sure ? `<b class="total">Sure</b><span class="vs">This one never misses</span>`
       : `<b class="total">${esc(r.total)}</b><span class="vs">${w.save ? `${esc(w.whom)} needs <b>${w.save.dc}</b> to avoid it` : `against armor <b>${w.ac ?? '?'}</b>`}<small>${r.adv ? 'Advantage, higher of two dice. ' : r.dis ? `Disadvantage, lower of two dice: ${esc(r.why || 'the target dodges')}. ` : ''}${Number.isFinite(r.d20) ? `Rolled ${r.d20}${mod}${r.d20 === 20 && !w.save ? ', a natural 20' : r.d20 === 1 && !w.save ? ', a natural 1' : ''}` : ''}</small></span>`;
     const dmg = r.dmg != null ? `<p class="dmg"><b>${esc(typeof r.dmg === 'object' ? r.dmg.total : r.dmg)}</b> ${w.a && w.a.dmgType ? esc(w.a.dmgType) + ' ' : ''}damage if it hits${r.crit ? ', dice doubled' : ''}</p>` : '';
-    put(el, `<div class="card"><h2>${w.by ? face(w.by) : ''}<span><b>${esc(w.who)}</b> ${w.whom ? `attacks <b>${esc(w.whom)}</b>` : ''}<small>${r.opp ? 'Opportunity attack, as it walks away: ' : ''}${esc(w.what)}</small></span></h2><div class="math">${math}</div>${dmg}${r.dice ? `<div class="edge">${[['adv', 'Advantage'], ['dis', 'Disadvantage']].map(([k, w]) => `<button type="button" data-do="edge" data-on="${k}" data-k="e-${k}" aria-pressed="${!!r[k]}">${w}</button>`).join('')}</div>` : ''}
-      <div class="verdict"><button type="button" class="hit${r.ok ? ' yes' : ''}" data-do="hit" data-k="hit"><b>Hit ${kbd('H')}</b><small>${r.ok ? 'Suggested' : '&nbsp;'}</small></button><button type="button" class="miss${r.ok ? '' : ' yes'}" data-do="miss" data-k="miss"><b>Miss ${kbd('M')}</b><small>${r.ok ? '&nbsp;' : 'Suggested'}</small></button></div></div>`);
+    put(el, `<div class="card"><h2>${w.by ? face(w.by) : ''}<span><b>${esc(w.who)}</b> ${w.whom ? `attacks <b>${esc(w.whom)}</b>` : ''}<small>${r.opp ? 'Opportunity attack, as it walks away: ' : ''}${esc(w.what)}</small></span></h2><div class="math">${math}</div>${dmg}${canShield(r) ? `<p class="wait4">${esc(w.whom)} may still cast Shield. Give them a moment.</p>` : ''}${r.dice ? `<div class="edge">${[['adv', 'Advantage'], ['dis', 'Disadvantage']].map(([k, w]) => `<button type="button" data-do="edge" data-on="${k}" data-k="e-${k}" aria-pressed="${!!r[k]}">${w}</button>`).join('')}</div>` : ''}
+      <div class="verdict"><button type="button" class="hit${r.ok ? ' yes' : ''}" data-do="hit" data-k="hit"><b>${w.save ? 'Fails' : 'Hit'} ${kbd('H')}</b><small>${r.ok ? 'Suggested' : '&nbsp;'}</small></button><button type="button" class="miss${r.ok ? '' : ' yes'}" data-do="miss" data-k="miss"><b>${w.save ? 'Saves' : 'Miss'} ${kbd('M')}</b><small>${r.half ? 'half damage' : ''}${r.ok ? '&nbsp;' : (r.half ? ', ' : '') + 'Suggested'}</small></button></div></div>`);
     if (shownRoll !== r.n) { shownRoll = r.n; $('#tray').scrollTop = 0; $('#say').textContent = `${w.who} ${w.whom ? 'attacks ' + w.whom : ''}, ${w.what}. ${w.sure ? '' : r.total + '. '}Suggested: ${r.ok ? 'hit' : 'miss'}.`; }
     el.classList.toggle('wait', shut(g));
     put($('#queue'), list.length > 1 ? `<h3>${list.length - 1} more waiting</h3><ol>${list.slice(1).map((x) => { const q = rollWords(x); return `<li><b>${esc(q.who)}</b> ${q.whom ? `attacks <b>${esc(q.whom)}</b>, ` : ''}${esc(q.what)}${q.sure ? '' : `: ${esc(x.total)}`}</li>`; }).join('')}</ol>` : '');
@@ -177,6 +178,7 @@
     else if (ev.e === 'heal') say(`${n(ev.target)} got <b>${esc(ev.n)}</b> HP back`);
     else if (ev.e === 'down') say(`${n(ev.id)} is down`);
     else if (ev.e === 'turn') say(`Round ${esc(ev.round)}: ${n(ev.id)}'s turn`);
+    else if (ev.e === 'shield') say(`${n(ev.id)} casts Shield: armor +5`);
     else if (ev.e === 'hold') say(`${n(ev.id)} holds, and acts at the bottom of the list`);
     else if (ev.e === 'init') say(`${n(ev.id)} rolled <b>${esc(ev.roll)}</b> for the turn order`);
     else if (ev.e === 'battle') say('The battle starts'); else if (ev.e === 'peace') say('The battle is over');

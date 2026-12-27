@@ -5,7 +5,7 @@ const ROOMS = require('./rooms.js');
 
 const PORT = +process.env.PORT || 3700;
 const PUB = path.join(__dirname, 'public'), DATA = process.env.TC_DATA || path.join(__dirname, 'data');
-const REVIEW = path.join(DATA, 'review.json'), ROADMAP = path.join(__dirname, 'docs', 'ROADMAP.md');
+const REVIEW = path.join(DATA, 'review.json'), ROADMAP = path.join(__dirname, 'docs', 'ROADMAP.md'), PLAYTESTS = path.join(__dirname, 'docs', 'PLAYTESTS.md');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
 const PAGES = { '/test': 'test.html', '/tv': 'tv.html', '/dm': 'dm.html' };
 const home = () => (fs.existsSync(path.join(PUB, 'index.html')) ? 'index.html' : 'test.html'); // the test page until there is a game
@@ -22,7 +22,7 @@ const tidy = (o, max) => Object.fromEntries(Object.entries(o && typeof o === 'ob
 // When each file of the site was last changed: { 'sprites.js': 1766... }
 function changes() {
   const o = {}, add = (name, file) => { try { o[name] = Math.round(fs.statSync(file).mtimeMs); } catch { /* being replaced right now */ } };
-  add('ROADMAP.md', ROADMAP); for (const f of fs.readdirSync(PUB)) add(f, path.join(PUB, f)); return o;
+  add('ROADMAP.md', ROADMAP); add('PLAYTESTS.md', PLAYTESTS); for (const f of fs.readdirSync(PUB)) add(f, path.join(PUB, f)); return o;
 }
 
 function review(req, res) {
@@ -46,8 +46,8 @@ const server = http.createServer((req, res) => {
   if (url.includes('\0')) { res.writeHead(400); return res.end(); }
   if (url === '/review') return req.headers['cf-connecting-ip'] ? json(res, 403, {}) : review(req, res); // this house only, never the public link
   if (url === '/changes') return req.headers['cf-connecting-ip'] ? json(res, 403, {}) : json(res, 200, changes()); // the test page flashes what changed
-  const file = url === '/roadmap.md' ? ROADMAP : path.join(PUB, pageOf(url));
-  if (file !== ROADMAP && !file.startsWith(PUB + path.sep)) { res.writeHead(403); return res.end(); }
+  const file = url === '/roadmap.md' ? ROADMAP : url === '/playtests.md' ? PLAYTESTS : path.join(PUB, pageOf(url));
+  if (file !== ROADMAP && file !== PLAYTESTS && !file.startsWith(PUB + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404); return res.end('Not found'); }
     res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'text/plain; charset=utf-8', 'cache-control': 'no-cache' }); res.end(data);

@@ -6,6 +6,9 @@ const TABS = [
     ['agents', 'Subagents', 'Tap an agent to see its features and leave notes for it.'],
     ['roadmap', 'Roadmap', 'Every feature, and the agent that builds it.'],
     ['classes', 'Starting classes', 'Pick the four heroes the Art agent draws first. The other eight come with feature 34.']]],
+  ['play', 'Play tests', [
+    ['comments', 'Comments', 'What the dungeon master, the players and the TV watcher said after each round.'],
+    ['improved', 'Improvements', 'What changed because of it, round by round.']]],
   ['art', 'Art', [
     ['splash', 'Splash page', 'The first page everybody sees. It sends each person to the right place.', 'TV, Dungeon master, Player'],
     ['players', 'Players', 'Every hero class, standing, walking, attacking, hurt and down.', 'Fighter, Rogue, Wizard, Cleric'],
@@ -30,7 +33,7 @@ const TABS = [
 const TEST = window.TEST = (() => {
   const $ = (s) => document.querySelector(s), fills = {}, notes = { get: () => '', set() {}, flush: async () => true };
   // ---- what changed: a tab flashes when its files do, and says New until it is opened ----
-  const FILES = { plan: ['ROADMAP.md', 'test.html', 'test.js', 'test.css'], art: ['splash.js', 'splash.css', 'sprites.js', 'test-art.js'], map: ['maps.js', 'map.js', 'tv.html', 'tv.js', 'tv.css', 'test-map.js'], sound: ['audio.js', 'test-sound.js'], phone: ['index.html', 'phone.js', 'phone.css', 'test-phone.js'], dm: ['dm.html', 'dm.js', 'dm.css', 'test-dm.js'] };
+  const FILES = { plan: ['ROADMAP.md', 'test.html', 'test.js', 'test.css'], play: ['PLAYTESTS.md'], art: ['splash.js', 'splash.css', 'sprites.js', 'test-art.js'], map: ['maps.js', 'map.js', 'tv.html', 'tv.js', 'tv.css', 'test-map.js'], sound: ['audio.js', 'test-sound.js'], phone: ['index.html', 'phone.js', 'phone.css', 'test-phone.js'], dm: ['dm.html', 'dm.js', 'dm.css', 'test-dm.js'] };
   const SEEN = 'tc-seen', title = document.title; let loaded = null, live = null, before = null, seen = null, leaving = false;
   const read = async () => { const r = await fetch('/changes', { cache: 'no-store' }); if (!r.ok) throw 0; const o = await r.json(); return Object.fromEntries(Object.entries(FILES).map(([t, l]) => [t, l.map((f) => o[f] || 0).join()])); };
   const isNew = (t) => !!seen && !!live && live[t] !== seen[t];
@@ -161,5 +164,36 @@ const TEST = window.TEST = (() => {
   const marks = () => { const l = chosen(); document.querySelectorAll('.chip').forEach((b) => { const on = l.includes(b.dataset.c); b.setAttribute('aria-pressed', on); b.disabled = !on && l.length >= 4; }); $('#classcount').textContent = l.length === 4 ? `Your four: ${l.join(', ')}. Tap one to swap it out.` : `Pick ${4 - l.length} more.`; };
   document.querySelectorAll('.chip').forEach((b) => { b.onclick = () => { const l = chosen(), c = b.dataset.c; R.picks.classes = (l.includes(c) ? l.filter((x) => x !== c) : [...l, c]).join(','); marks(); save(); }; });
   marks();
+  });
+})();
+
+// ---- play tests: docs/PLAYTESTS.md, "## Round" with "### Who" under it ----
+(async function () {
+  'use strict';
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const line = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`(.+?)`/g, '<code>$1</code>');
+  // Paragraphs, bold and lists: all that the comments use.
+  function html(t) {
+    let out = '', list = ''; const close = () => { if (list) out += `</${list}>`; list = ''; };
+    for (const l of t.split('\n')) {
+      const m = /^\s*(?:([-*])|\d+\.)\s+(.*)$/.exec(l); if (m) { const k = m[1] ? 'ul' : 'ol'; if (list !== k) { close(); out += `<${k}>`; list = k; } out += `<li>${line(m[2])}</li>`; } else if (l.trim()) { close(); out += `<p>${line(l)}</p>`; }
+    } close(); return out;
+  }
+  let rounds; const IMP = 'Improvements made';
+  try {
+    const r = await fetch('/playtests.md'); if (!r.ok) throw 0;
+    rounds = (await r.text()).replace(/\r/g, '').split(/^## /m).slice(1).map((x) => { const [head, ...parts] = x.split(/^### /m), cut = (p) => { const i = p.indexOf('\n'); return i < 0 ? [p.trim(), ''] : [p.slice(0, i).trim(), p.slice(i + 1).trim()]; }, [name, about] = cut(head); return { name, about, parts: parts.map(cut) }; });
+  } catch { for (const k of ['comments', 'improved']) TEST.add('play/' + k, (el) => { el.textContent = 'Could not load the play tests. Is the server running?'; }); return; }
+  let at = null; // the round that is open
+  TEST.add('play/comments', (el) => {
+    const l = rounds.filter((r) => r.parts.some(([w]) => w !== IMP)); if (!l.length) { el.textContent = 'No comments yet.'; return; }
+    el.innerHTML = '<div class="tabs" role="group" aria-label="Rounds"></div><div class="said"></div>'; const [bar, box] = el.children;
+    bar.innerHTML = l.map((r) => `<button type="button"><b>${esc(r.name)}</b><small>${r.parts.filter(([w]) => w !== IMP).length} comments</small></button>`).join('');
+    const pick = (r) => { at = r.name; [...bar.children].forEach((b, i) => { b.setAttribute('aria-selected', l[i] === r); b.setAttribute('aria-pressed', l[i] === r); }); box.innerHTML = (r.about ? html(r.about) : '') + r.parts.filter(([w]) => w !== IMP).map(([w, t]) => `<article><h3>${esc(w)}</h3>${html(t)}</article>`).join(''); };
+    [...bar.children].forEach((b, i) => { b.onclick = () => pick(l[i]); }); pick(l.find((r) => r.name === at) || l[l.length - 1]);
+  });
+  TEST.add('play/improved', (el) => {
+    const all = rounds.find((r) => r.name === 'Overall'), l = rounds.map((r) => [r.name, (r.parts.find(([w]) => w === IMP) || [])[1]]).filter((x) => x[1]);
+    el.className = 'said one'; el.innerHTML = (all ? `<article><h3>Overall</h3>${html(all.about)}</article>` : '') + l.reverse().map(([n, t]) => `<article><h3>After ${n === 'Warm-up' ? 'the warm-up' : esc(n.toLowerCase())}</h3>${html(t)}</article>`).join('') || 'Nothing yet.';
   });
 })();

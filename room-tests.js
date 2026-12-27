@@ -79,7 +79,7 @@ const TESTS = [
     assert.equal((await get('/')).body, pub(has('index.html') ? 'index.html' : 'test.html')); assert.equal((await get('/?code=1234')).code, 200);
     assert.equal((await get('/test')).body, pub('test.html')); assert.equal((await get('/test/')).code, 200);
     for (const f of ['tv', 'dm']) { const r = await get('/' + f); assert.equal(r.code, has(f + '.html') ? 200 : 404); if (r.code === 200) assert.equal(r.body, pub(f + '.html')); }
-    assert.equal((await get('/roadmap.md')).body, fs.readFileSync(path.join(__dirname, 'docs', 'ROADMAP.md'), 'utf8'));
+    assert.equal((await get('/playtests.md')).body, fs.readFileSync(path.join(__dirname, 'docs', 'PLAYTESTS.md'), 'utf8')); assert.equal((await get('/roadmap.md')).body, fs.readFileSync(path.join(__dirname, 'docs', 'ROADMAP.md'), 'utf8'));
     assert.equal((await get('/review', { method: 'POST' }, '{"picks":{"name":"x"},"notes":{}}')).code, 200);
     assert.equal(JSON.parse((await get('/review')).body).picks.name, 'x'); assert(fs.existsSync(path.join(DIR, 'review.json')));
     assert.equal((await get('/review', from('9.9.9.9'))).code, 403); assert.equal((await get('/review', { method: 'POST', ...from('9.9.9.9') }, '{}')).code, 403);
@@ -90,9 +90,9 @@ const TESTS = [
   ['shared.js is complete and matches the contract', stub, async () => {
     assert.deepEqual(CLS, ['fighter', 'rogue', 'wizard', 'cleric']); assert.deepEqual(Object.keys(S.MONSTERS), ['goblin', 'skeleton', 'ogre']);
     const stats = Object.keys(S.ABILITIES); assert.deepEqual(stats, ['str', 'dex', 'con', 'int', 'wis', 'cha']);
-    const ACT = ['key', 'name', 'type', 'range', 'hit', 'save', 'dmg', 'dmgType', 'uses', 'fx', 'text'].sort(), int = Number.isInteger;
+    const ACT = ['key', 'name', 'type', 'range', 'hit', 'save', 'dmg', 'dmgType', 'uses', 'fx', 'text'].sort(), MORE = ['bonus', 'slow', 'slot', 'cone', 'half', 'react', 'lit'], int = Number.isInteger;
     const check = (a) => {
-      assert.deepEqual(Object.keys(a).sort(), ACT, a.key); assert(['melee', 'ranged', 'spell', 'heal', 'self'].includes(a.type)); assert(int(a.range)); assert(S.FX.includes(a.fx)); assert(a.text && a.name);
+      assert.deepEqual(Object.keys(a).filter((k) => !MORE.includes(k)).sort(), ACT, a.key); for (const k of MORE) assert([undefined, true].includes(a[k]) || (k === 'slow' && int(a[k])), a.key + ' ' + k); assert(['melee', 'ranged', 'spell', 'heal', 'self'].includes(a.type)); assert(int(a.range)); assert(S.FX.includes(a.fx)); assert(a.text && a.name);
       assert(a.hit === null || int(a.hit)); assert(a.uses === null || a.uses > 0); assert(a.save === null || (stats.includes(a.save.stat) && int(a.save.dc))); assert(a.dmg === null || /^\d+d\d+([+-]\d+)?$/.test(a.dmg));
       assert.equal(a.dmg === null, a.type === 'self'); assert.equal(a.dmgType !== null, ['melee', 'ranged', 'spell'].includes(a.type)); assert(!(a.hit && a.save));
     };

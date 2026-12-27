@@ -70,8 +70,8 @@ Each shows its work on the test page (`/test`).
 | 26 | Map | Area spells | Cones, spheres and lines on the map | ⬜ |
 | 27 | Rules | Conditions | Icons and timers on tokens | ⬜ |
 | 28 | Phone | Death saves | Prompted on the player's phone | ⬜ |
-| 29 | Rules | Advantage | One-tap advantage or disadvantage | ⬜ |
-| 30 | Phone | Reactions | Off-turn prompts | ⬜ |
+| 29 | Rules | Advantage | One-tap advantage or disadvantage | 👀 |
+| 30 | Phone | Reactions | Off-turn prompts | 👀 |
 | 31 | Phone | Smarter queue | Backup action if your target falls | ⬜ |
 | 32 | Phone | Spellbook | Slots, concentration, search | ⬜ |
 | 33 | Rules | Rests | Short and long recovery | ⬜ |

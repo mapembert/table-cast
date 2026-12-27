@@ -7,14 +7,15 @@
 //   hit    added to a d20 against the target's armor. save: the target rolls instead, d20 + its modifier, and must reach dc to
 //          avoid ALL damage. hit and save both null on an attack: it never misses.
 //   bonus  true: a bonus action, one a turn besides the action. slow: a hit takes this many squares off the target's next move.
-//   uses   times until a rest, or null for no limit. A level 1 caster has 2 spell slots: here each big spell has one use of its own.
+//   uses   times until a rest, or null for no limit. slot: true: a big spell; all of them share the caster's 2 spell slots.
+//   cone   everybody in S.cone() has to save. half: a save still means half the damage. react: only as an answer to an attack on you, +5 armor.
 // `color` everywhere in the messages is a number, 0 to 5: the place in S.COLORS. `dex` of a monster is a score, like `abilities`.
 (function (root) {
   'use strict';
   const act = (key, name, type, range, o) => ({ key, name, type, range, hit: null, save: null, dmg: null, dmgType: null, uses: null, ...o });
   const dodge = () => act('dodge', 'Dodge', 'self', 0, { fx: 'guard', text: 'Attacks against you have disadvantage until your next turn starts.' });
   const basics = () => [dodge(),
-    act('dash', 'Dash', 'self', 0, { text: 'Use your action to run: you get your full speed again this turn.' }),
+    act('dash', 'Dash', 'self', 0, { fx: 'guard', text: 'Use your action to run: you get your full speed again this turn.' }),
     act('disengage', 'Disengage', 'self', 0, { fx: 'guard', text: 'Step back with care: enemies cannot strike you as you walk away this turn.' })];
   const abilities = (str, dex, con, int, wis, cha) => ({ str, dex, con, int, wis, cha });
   const bag = (o) => Object.entries(o).map(([name, n]) => ({ name, n }));
@@ -53,8 +54,9 @@
         actions: [
           act('firebolt', 'Fire Bolt', 'spell', 24, { hit: 5, dmg: '1d10', dmgType: 'fire', fx: 'fire', text: 'Hurl a streak of fire up to 120 feet.' }),
           act('frost', 'Ray of Frost', 'spell', 12, { hit: 5, dmg: '1d8', dmgType: 'cold', slow: 2, fx: 'frost', text: 'A freezing beam, up to 60 feet. A hit slows the target by 10 feet until your next turn.' }),
-          act('missile', 'Magic Missile', 'spell', 24, { dmg: '3d4+3', dmgType: 'force', uses: 1, fx: 'magic', text: 'Three darts that never miss, up to 120 feet. Simplified: all three hit one target.' }),
-          act('hands', 'Burning Hands', 'spell', 3, { save: { stat: 'dex', dc: 13 }, dmg: '3d6', dmgType: 'fire', uses: 1, fx: 'fire', text: 'A sheet of flame, up to 15 feet. Simplified: one target, and no damage if it saves.' }),
+          act('missile', 'Magic Missile', 'spell', 24, { dmg: '3d4+3', dmgType: 'force', uses: 2, slot: true, fx: 'magic', text: 'Three darts that never miss, up to 120 feet. Simplified: all three hit one target.' }),
+          act('hands', 'Burning Hands', 'spell', 3, { save: { stat: 'dex', dc: 13 }, dmg: '3d6', dmgType: 'fire', uses: 2, slot: true, cone: true, half: true, fx: 'fire', text: 'A cone of flame, 15 feet long, towards the target. Everybody in it burns, friends too! Half damage on a save.' }),
+          act('shield', 'Shield', 'self', 0, { uses: 2, slot: true, react: true, fx: 'guard', text: 'When an attack would hit you, your phone asks: a wall of force gives +5 armor until your next turn.' }),
           act('dagger', 'Dagger', 'melee', 1, { hit: 3, dmg: '1d4+1', dmgType: 'piercing', fx: 'stab', text: 'For when someone gets too close.' }),
           ...basics(),
         ],
@@ -66,8 +68,9 @@
         actions: [
           act('mace', 'Mace', 'melee', 1, { hit: 4, dmg: '1d6+2', dmgType: 'bludgeoning', fx: 'smash', text: 'A solid hit on someone next to you.' }),
           act('flame', 'Sacred Flame', 'spell', 12, { save: { stat: 'dex', dc: 13 }, dmg: '1d8', dmgType: 'radiant', fx: 'holy', text: 'Holy fire falls on a target up to 60 feet away. No damage if it saves.' }),
-          act('bolt', 'Guiding Bolt', 'spell', 24, { hit: 5, dmg: '4d6', dmgType: 'radiant', uses: 1, fx: 'holy', text: 'A bolt of light, up to 120 feet. Simplified: it does not help the next attack.' }),
-          act('cure', 'Cure Wounds', 'heal', 1, { dmg: '2d8+3', uses: 1, fx: 'heal', text: 'Heal yourself or a friend next to you.' }),
+          act('bolt', 'Guiding Bolt', 'spell', 24, { hit: 5, dmg: '4d6', dmgType: 'radiant', uses: 2, slot: true, lit: true, fx: 'holy', text: 'A bolt of light, up to 120 feet. A hit makes the target glow: the next attack on it has advantage.' }),
+          act('cure', 'Cure Wounds', 'heal', 1, { dmg: '2d8+3', uses: 2, slot: true, fx: 'heal', text: 'Heal yourself or a friend next to you.' }),
+          act('word', 'Healing Word', 'heal', 12, { dmg: '2d4+3', uses: 2, slot: true, bonus: true, fx: 'heal', text: 'Call out to a friend up to 60 feet away. A bonus action: you can still attack.' }),
           ...basics(),
         ],
       },
@@ -93,6 +96,8 @@
       Medicine: 'wis', Nature: 'int', Perception: 'wis', Performance: 'cha', Persuasion: 'cha', Religion: 'int', 'Sleight of Hand': 'dex', Stealth: 'dex', Survival: 'wis' },
     PROF: 2,
     FX: ['slash', 'stab', 'smash', 'arrow', 'fire', 'frost', 'magic', 'holy', 'heal', 'guard'],
+    // Is square c in the cone that starts at a, `range` squares long, towards b? As wide as it is far.
+    cone: (a, b, range, c) => { const ux = b.x - a.x, uy = b.y - a.y, n = Math.hypot(ux, uy), vx = c.x - a.x, vy = c.y - a.y; if (!n || (!vx && !vy) || Math.max(Math.abs(vx), Math.abs(vy)) > range) return false; const along = (vx * ux + vy * uy) / n, side = Math.abs(vx * uy - vy * ux) / n; return along > 0.4 && side <= along / 2 + 0.3; },
     MOD: (score) => Math.floor((score - 10) / 2),
     FEET: 5,
     // Light enough to read as text on a dark background.

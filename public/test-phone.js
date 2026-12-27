@@ -23,13 +23,13 @@
       const now = JSON.parse(JSON.stringify(s)); now.me.canHold = s.phase === 'battle' && can && s.order[s.order.length - 1].id !== 'h1' && (!s.me.acted || s.me.moveLeft > 0); now.me.reach = can ? [...help.walk(s, t.x, t.y, s.me.moveLeft, 'h1')].filter(([, v]) => v.c && !v.busy).map(([k]) => k.split(',').map(Number)) : []; on.s(now);
     }
     function turn(id) {
-      s.turn = id; const i = s.order.findIndex((o) => o.id === id), up = (n) => s.order[(i + n) % s.order.length].id; let n = 1; while (tok(up(n)).down) n++; s.next = up(n); if (id === 'h1') { const { held } = s.me; Object.assign(s.me, { moveLeft: held ? held.left : s.me.speed, acted: held ? held.acted : false, held: null, conditions: [] }); for (const o of s.order) delete o.held; }
+      s.turn = id; const i = s.order.findIndex((o) => o.id === id), up = (n) => s.order[(i + n) % s.order.length].id; let n = 1; while (tok(up(n)).down) n++; s.next = up(n); if (id === 'h1') { const { held } = s.me; Object.assign(s.me, { moveLeft: held ? held.left : s.me.speed, acted: held ? held.acted : false, bonus: held ? !!held.bonus : false, held: null, conditions: [] }); for (const o of s.order) delete o.held; }
       ev({ e: 'turn', id, round: s.round }); push(); if (playing && id !== 'h1') later(2200, () => { if (s.turn === id) turn(s.next); });
     }
     function hurt(t, n) { t.pain = (t.pain || 0) + n; const max = S.MONSTERS[t.kind].hp; t.hurt = t.pain >= max ? 3 : t.pain > max / 2 ? 2 : 1; if (t.hurt === 3) { t.down = true; ev({ e: 'down', id: t.id }); } }
     function use(key, target) {
-      const a = cls.actions.find((x) => x.key === key), t = tok(target || 'h1'); if (s.me.acted) return 'used'; if (s.me.uses[key] !== undefined) s.me.uses[key]--; s.me.acted = s.phase === 'battle';
-      if (a.type === 'self') s.me.conditions = ['dodge'];
+      const a = cls.actions.find((x) => x.key === key), t = tok(target || 'h1'); const kind = a.bonus ? 'bonus' : 'acted'; if (s.me[kind]) return 'used'; for (const o of cls.actions) if ((o === a || (a.slot && o.slot)) && s.me.uses[o.key] !== undefined) s.me.uses[o.key]--; s.me[kind] = s.phase === 'battle';
+      if (key === 'dash') s.me.moveLeft += s.me.speed; else if (a.type === 'self') s.me.conditions = [key];
       else if (a.type === 'heal') { const n = Math.min(t.max - t.hp, sum(a.dmg)); t.hp += n; t.hurt = t.hp < t.max ? 1 : 0; ev({ e: 'heal', by: 'h1', target: t.id, n }); }
       else { const d20 = d(20), mod = a.hit ?? 2, dmg = sum(a.dmg), ok = d20 + mod > 12; ev({ e: 'roll', n: 1, by: 'h1', name: 'Robin', label: a.name, d20, mod, total: d20 + mod, dmg, target, key, fx: a.fx, ok }); later(2600, () => { ev({ e: ok ? 'hit' : 'miss', by: 'h1', target, fx: a.fx, dmg }); if (ok) hurt(t, dmg); push(); }); }
     }
@@ -45,7 +45,7 @@
         case 'use': return use(m.key, m.target);
         case 'queue': s.me.queue = m.move || m.use ? { move: m.move, use: m.use } : null; return undefined;
         case 'go': { const q = s.me.queue; s.me.queue = null; return (q.move && walkTo(...q.move)) || (q.use && use(q.use.key, q.use.target)) || undefined; }
-        case 'hold': { const i = s.order.findIndex((o) => o.id === 'h1'), next = s.next, [o] = s.order.splice(i, 1); s.order.push({ ...o, late: true, held: true }); s.me.held = { left: s.me.moveLeft, acted: s.me.acted }; ev({ e: 'hold', id: 'h1' }); playing = true; return void turn(next); }
+        case 'hold': { const i = s.order.findIndex((o) => o.id === 'h1'), next = s.next, [o] = s.order.splice(i, 1); s.order.push({ ...o, late: true, held: true }); s.me.held = { left: s.me.moveLeft, acted: s.me.acted, bonus: s.me.bonus }; ev({ e: 'hold', id: 'h1' }); playing = true; return void turn(next); }
         case 'end': playing = true; return void turn(s.next);
         case 'roll': return void (m.stat ? check(S.ABILITIES[m.stat], S.MOD(cls.abilities[m.stat])) : check(m.skill, S.MOD(cls.abilities[S.SKILLS[m.skill]]) + (cls.skills.includes(m.skill) ? S.PROF : 0)));
         case 'dice': return void ev({ e: 'roll', n: 1, by: 'h1', name: 'Robin', label: m.d, d20: null, mod: 0, total: sum(m.d), dmg: null, target: null });
@@ -60,7 +60,7 @@
       init() { Object.assign(s, { round: 0, turn: null, next: null, need: ['h1', 'h3'] }); s.order = s.order.filter((o) => !['h1', 'h3'].includes(o.id)); },
       order() { go.init(); s.need = ['h3']; s.order.splice(2, 0, { id: 'h1', roll: 14 }); },
       wait() {}, planned() { s.me.queue = { move: [12, 11], use: { key: cls.actions[0].key, target: 'm2' } }; }, next() { s.turn = 'h2'; s.next = 'h1'; }, turn() { s.turn = 'h1'; s.next = 'm1'; s.me.moveLeft = cls.speed; },
-      go() { go.planned(); go.turn(); }, acted() { go.turn(); s.me.acted = true; s.me.moveLeft = 0; }, down() { asDown = true; Object.assign(tok('h1'), { hp: 0, down: true, hurt: 3 }); s.turn = 'h2'; s.next = 'm1'; }, nodm() { go.explore(); room.dm = false; }, dmaway() { room.dmAway = true; },
+      go() { go.planned(); go.turn(); }, acted() { go.turn(); s.me.acted = s.me.bonus = true; s.me.moveLeft = 0; }, down() { asDown = true; Object.assign(tok('h1'), { hp: 0, down: true, hurt: 3 }); s.turn = 'h2'; s.next = 'm1'; }, nodm() { go.explore(); room.dm = false; }, dmaway() { room.dmAway = true; },
       lost() {}, kicked() {}, gone() {}, tab() {},
     };
     const enter = () => { on.you({ role: 'hero', id: 'h1', code: '1234', tok: '' }); on.room(room); push(); };
