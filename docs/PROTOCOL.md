@@ -68,12 +68,12 @@ Game.load(obj, { rand, now })
 { phase: 'explore' | 'battle', map, round, doors: { 'x,y': true /* open */ },
   tokens: [{ id, side: 'hero'|'monster', kind, name, color, x, y, down, hurt: 0..3 /* how wounded */, hp, max }],
   // hp and max of a monster go to the DM only. Tokens the DM hid (hidden: true) go to the DM only.
-  order: [{ id, roll }], turn: id | null, next: id | null, need: [ids that still have to roll initiative],
-  me: { ...hero only: moveLeft, speed, acted, uses: { key: left }, reach: [[x,y]...] /* squares I can move to now */, queue, conditions: [] },
+  order: [{ id, roll, late /* moved to the bottom by Hold */, held /* still has the rest of a turn */ }], turn: id | null, next: id | null, need: [ids that still have to roll initiative],
+  me: { ...hero only: moveLeft, speed, acted, uses: { key: left }, reach: [[x,y]...] /* squares I can move to now */, queue, conditions: [], canHold, held: { left, acted } | null },
   dm: { ...DM only: pending: [ROLL waiting for a decision], canUndo } }
 ```
 ### Actions, `act(who, msg)`
-Heroes: `{a:'move',x,y}` · `{a:'door',x,y}` (next to it) · `{a:'use',key,target}` · `{a:'roll',stat|skill}` · `{a:'dice',d:'2d6+1'}` · `{a:'init'}` · `{a:'end'}` · `{a:'queue',move:[x,y]|null,use:{key,target}|null}` (any time; replaces the last) · `{a:'go'}` (does the queue, on your turn, then keeps the turn open)
+Heroes: `{a:'move',x,y}` · `{a:'door',x,y}` (next to it) · `{a:'use',key,target}` · `{a:'roll',stat|skill}` · `{a:'dice',d:'2d6+1'}` · `{a:'init'}` · `{a:'end'}` · `{a:'hold'}` (once a round: the rest of the turn comes at the bottom of the order, and the hero stays there) · `{a:'queue',move:[x,y]|null,use:{key,target}|null}` (any time; replaces the last) · `{a:'go'}` (does the queue, on your turn, then keeps the turn open)
 DM: `{a:'battle'}` (asks everyone for initiative; monsters roll by themselves) · `{a:'peace'}` · `{a:'next'}` · `{a:'undo'}` · `{a:'move',id,x,y,free}` · `{a:'door',x,y}` · `{a:'hp',id,by}` (minus hurts, plus heals) · `{a:'spawn',kind,x,y}` · `{a:'remove',id}` · `{a:'hide',id,on}` · `{a:'use',id,key,target}` (a monster acts) · `{a:'init',id}` (rolls for a missing hero) · `{a:'decide',roll,ok}` (applies or drops a pending roll) · `{a:'dice',d,secret}`
 
 Rules for the MVP: movement is orthogonal and diagonal at 1 a square, never through walls, closed doors, corners or living monsters; heroes may pass each other but not stop on somebody. In `explore` heroes move freely within their speed per step and there are no turns. In `battle` only the hero whose turn it is acts: movement can be split, one action a turn. Range and a clear line are checked. An attack rolls to hit and damage and becomes a pending ROLL that suggests hit or miss; **the DM decides with one tap**, then HP changes. Healing a hero is applied at once. 0 HP is `down`: a hero stays on the map and turns skip them, a monster is out of the fight. All DM changes and hero actions can be undone, at least 20 steps.

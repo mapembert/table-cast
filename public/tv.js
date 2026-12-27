@@ -159,6 +159,7 @@
     hit(ev) { const a = tok(ev.by), b = tok(ev.target); if (!b) return; blow(ev, 'hit'); const n = Number.isFinite(ev.dmg) ? ` for ${ev.dmg}` : ''; feed(a ? `${a.name} hits ${b.name}${n}` : `${b.name} is hit${n}`, tint(a || b)); result(ev.by, `Hit!${Number.isFinite(ev.dmg) ? ` ${ev.dmg} damage` : ''}`, true); },
     miss(ev) { const a = tok(ev.by), b = tok(ev.target); if (!b) return; blow(ev, 'miss'); feed(a ? `${a.name} misses ${b.name}` : `${b.name} is missed`, tint(a || b)); result(ev.by, 'Miss', false); },
     heal(ev) { const a = tok(ev.by), b = tok(ev.target); if (!b) return; play('heal'); feed(a && a !== b ? `${a.name} heals ${b.name} for ${ev.n}` : `${b.name} heals ${ev.n}`, '#8ff0ae'); result(ev.by, `Heals ${ev.n}`, true); },
+    hold(ev, t) { if (t) feed(`${t.name} waits, and acts last`, tint(t)); },
     down(ev, t) { if (!t) return; const ms = Math.max(0, hitAt + IMPACT + 250 - now()); play('down', ms); later(() => feed(t.side === 'hero' ? `${t.name} is down!` : `${t.name} is defeated`, tint(t)), ms + 700); },
     spawn(ev) { newcomers.add(ev.id); }, gone(ev, t) { if (t && !t.down) feed(`${t.name} is gone`); },
     undo() { if (card) hide(0); cards = []; feed('The DM took back the last step'); },

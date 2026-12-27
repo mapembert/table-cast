@@ -73,10 +73,10 @@
   const plan = () => { const q = act.queue || {}; return { move: q.move && !(q.move[0] === me.x && q.move[1] === me.y) ? q.move : null, use: q.use && !(mine() && act.acted) ? { key: q.use.key, target: q.use.target || id } : null }; }, planned = () => { const p = plan(); return battle() && !!(p.move || p.use); };
   const standAt = () => { const p = battle() && plan().move; return p ? { x: p[0], y: p[1] } : me; }; // targets are counted from where I will be
   const left = (a) => (a.uses == null ? null : (act.uses || {})[a.key] ?? a.uses);
-  const speed = () => act.speed ?? cls.speed, steps = () => (planning() ? speed() : act.moveLeft ?? speed());
+  const speed = () => act.speed ?? cls.speed, steps = () => (planning() ? (act.held ? act.held.left : speed()) : act.moveLeft ?? speed());
   function reach() { // squares to light up: the server's own list when I may walk now, my own count for a plan
     if (me.down) return []; if (!planning()) return act.reach || [];
-    return [...walk(s, me.x, me.y, speed(), id)].filter(([, v]) => v.c && !v.busy).map(([k]) => k.split(',').map(Number));
+    return [...walk(s, me.x, me.y, steps(), id)].filter(([, v]) => v.c && !v.busy).map(([k]) => k.split(',').map(Number));
   }
   function way(x, y) { const w = walk(s, me.x, me.y, steps(), id), out = []; for (let k = x + ',' + y; w.has(k); k = w.get(k).from) out.unshift(k.split(',').map(Number)); return { path: out, cost: (w.get(x + ',' + y) || { c: dist(me, { x, y }) }).c }; }
   const doors = () => { const out = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = me.x + dx, y = me.y + dy; if ((dx || dy) && tileAt(s, x, y) === '+') out.push({ x, y, open: isOpen(s, x, y) }); } return out; };
@@ -88,7 +88,7 @@
   function whyNot(a) {
     if (me.down) return 'You are down. Someone has to heal you first.';
     if (left(a) === 0) return 'None left until you rest.';
-    if (mine() && act.acted) return 'You already used your action this turn.';
+    if ((mine() && act.acted) || (act.held && act.held.acted)) return 'You already used your action this turn.';
     if (rolling()) return 'Wait until everyone has rolled.'; if (a.type === 'self' && !battle()) return 'This only helps in a fight.';
     return !battle() && waiting ? 'The DM is still deciding your last one.' : '';
   }
@@ -127,7 +127,7 @@
     draw();
   }
   function goTo(x, y) {
-    if (planning()) { if (setPlan({ move: [x, y] })) big = false; } else { if (plan().move) drop({ move: null }); if (ask({ a: 'move', x, y })) { sel = null; if (battle()) big = false; } }
+    if (planning()) { if (setPlan({ move: [x, y] })) big = false; } else { if (plan().move) drop({ move: null }); if (ask({ a: 'move', x, y })) { sel = null; } }
     draw();
   }
   function door(x, y) { if (planning()) return toast('Doors have to wait for your turn.', true); ask({ a: 'door', x, y }); }
@@ -166,27 +166,28 @@
     const on = $('order').querySelector('.on'); if (on) on.parentNode.scrollLeft = on.offsetLeft - 60;
   }
   function orderList() {
-    return `<ol class="list">${seen().map((o) => { const t = token(o.id); return `<li class="${o.id === s.turn ? 'on' : ''}">${face(t.kind, 36, t.color)}<span><b>${esc(t.name)}</b>${t.id === id ? ' (you)' : ''}${awayHero(o.id) ? ' <span class="soft">away</span>' : ''}${t.down ? ' <span class="soft">down</span>' : ''}</span><b class="num">${esc(o.roll)}</b></li>`; }).join('')}</ol>`;
+    return `<ol class="list">${seen().map((o) => { const t = token(o.id); return `<li class="${o.id === s.turn ? 'on' : ''}">${face(t.kind, 36, t.color)}<span><b>${esc(t.name)}</b>${t.id === id ? ' (you)' : ''}${awayHero(o.id) ? ' <span class="soft">away</span>' : ''}${t.down ? ' <span class="soft">down</span>' : ''}</span><b class="num">${o.late ? '<small>Held</small>' : esc(o.roll)}</b></li>`; }).join('')}</ol>`;
   }
   const reachWord = (a) => (a.range === 0 ? 'Yourself' : a.range === 1 ? 'Next to you' : squares(a.range));
   function line() { // one line above the moves: what is planned, or what is still possible
     const p = plan(), a = p.use && moveOf(p.use.key), wrong = planned() && planWrong();
     const walkTo = p.move && `Walk ${way(...p.move).cost}${arrow(me, { x: p.move[0], y: p.move[1] })}`, hit = a && (a.range === 0 || p.use.target === id ? a.name : `${a.name} on ${token(p.use.target) ? nameOf(p.use.target) : 'nobody'}`);
-    if (sel && mine()) return `<div class="line">${btn('walk', `Walk here: ${squares(way(...sel).cost)}`, 'gold')}${btn('unsel', '✕', 'btn x', '', 'aria-label="Not there"')}</div>`;
+    if (sel && mine()) return `<div class="line">${btn('walk', `Walk here: ${squares(way(...sel).cost)} <span class="nb">(${steps() - way(...sel).cost} left after)</span>`, 'gold')}${btn('unsel', '✕', 'btn x', '', 'aria-label="Not there"')}</div>`;
     if (planned() && mine() && !wrong) return `<div class="line">${btn('go', `Do it: ${esc([walkTo, hit].filter(Boolean).join(', then '))}`, 'gold')}${btn('unplan', '✕', 'btn x', '', 'aria-label="Drop the plan"')}</div>`; // a plan that no longer works shows its parts, to change or drop one
     if (planned()) return `<div class="line" role="group" aria-label="Your plan">${walkTo ? `<span class="chip${wrong && !a ? ' warn' : ''}">${btn('map', esc(walkTo), '', '', 'aria-label="Change where you walk"')}${btn('nomove', '✕', '', '', 'aria-label="Don\'t walk"')}</span>` : ''}${a ? `<span class="chip${wrong ? ' warn' : ''}">${btn('aim', esc(hit), '', a.key)}${btn('nouse', '✕', '', '', 'aria-label="Drop this move"')}</span>` : ''}</div>${wrong ? `<p class="why">${esc(wrong)}</p>` : ''}`;
     if (!battle() && doors().length) return `<div class="line end">${doorButtons()}</div>`; // in place of the text, so the map keeps its size while walking
     const cond = (act.conditions || []).map((c) => esc(typeof c === 'string' ? c : c.name || c.key || '')).filter(Boolean).join(', ');
-    const say = planning() ? '<b>Plan ahead.</b> Pick a move or a square.' : mine() ? waiting ? '<b>The DM is deciding.</b>' : act.acted ? (steps() ? `Action used, <b>${plural(steps(), 'step')}</b> left.` : 'All done. End your turn.') : `<b>1 action</b> and ${steps() ? `<b>${plural(steps(), 'step')}</b>` : 'no steps'} left.` : room && !room.dm ? 'Waiting for a DM. You can look around.' : 'Tap a lit square to walk there.';
+    const say = act.held ? `<b>Holding.</b> You act last, with ${[act.held.acted ? '' : 'your action', act.held.left ? plural(act.held.left, 'step') : ''].filter(Boolean).join(' and ')}.` : planning() ? '<b>Plan ahead.</b> Pick a move or a square.' : mine() ? waiting ? '<b>The DM is deciding.</b>' : act.acted ? (steps() ? `Action used, <b>${plural(steps(), 'step')}</b> left.` : 'All done. End your turn.') : `<b>1 action</b> and ${steps() ? `<b>${plural(steps(), 'step')}</b>` : 'no steps'} left.` : room && !room.dm ? 'Waiting for a DM. You can look around.' : 'Tap a lit square to walk there.';
     return `<div class="line"><p>${say}${cond ? ` <span class="soft">${cond}</span>` : ''}</p></div>`;
   }
   function moves() {
     const st = steps(), can = !me.down && st > 0;
-    return `<div class="moves">${cls.actions.map((a) => { const no = whyNot(a), n = left(a); return btn('aim', `<b>${iconOf(a)}${esc(a.name)}</b><small>${n === 0 ? 'None left' : reachWord(a) + (n == null ? '' : `, <span class="nb">${n} left</span>`)}</small>`, `move${no || (a.range === 0 && targets(a)[0].why) ? ' off' : targets(a).some((x) => !x.why) && battle() ? ' can' : ''}`, a.key); }).join('')}${btn('map', `<b>${icon('boot')}Walk</b><small>${can ? (planning() ? 'Up to ' : '') + squares(st) + (battle() && !planning() ? ' left' : '') : 'No steps left'}</small>`, `move${!can ? ' off' : battle() ? ' can' : ''}`)}</div>`;
+    return `<div class="moves">${cls.actions.map((a) => { const no = whyNot(a), n = left(a); return btn('aim', `<b>${iconOf(a)}${esc(a.name)}</b><small>${n === 0 ? 'None left' : reachWord(a) + (n == null ? '' : `, <span class="nb">${n} left</span>`)}</small>`, `move${no || (a.range === 0 && targets(a)[0].why) ? ' off' : targets(a).some((x) => !x.why) && battle() ? ' can' : ''}`, a.key); }).join('')}${btn('map', `<b>${icon('boot')}Walk</b><small>${!can ? 'No steps left' : mine() ? `${st} of ${squares(speed())} left` : battle() ? 'Up to ' + squares(st) : `${st} at a time, no limit`}</small>`, `move${!can ? ' off' : battle() ? ' can' : ''}`)}</div>`;
   }
   const doorButtons = () => doors().map((d) => btn('door', `${icon('door')}${d.open ? 'Close' : 'Open'} door${arrow(me, d)}`, `btn${planning() ? ' off' : ''}`, d.x + ',' + d.y)).join('');
+  const turnButtons = () => (mine() ? (act.canHold && !waiting ? btn('hold', 'Hold', 'btn', '', 'aria-label="Hold: do the rest at the bottom of the list"') : '') + btn('end', sure ? 'End without acting?' : `${icon('end')}End turn`, act.acted && !steps() ? 'gold' : 'btn') : '');
   function ends() {
-    const b = battle() ? doorButtons() : '', e = mine() ? btn('end', sure ? 'Skip your action?' : `${icon('end')}End turn`, act.acted && !steps() ? 'gold' : 'btn') : ''; return b || e ? `<div class="end">${b}${e}</div>` : '';
+    const b = battle() ? doorButtons() : '', e = turnButtons(); return b || e ? `<div class="end">${b}${e}</div>` : '';
   }
   function aimPanel(a) {
     const list = targets(a), self = a.range === 0, no = whyNot(a) || (self ? list[0].why : ''), n = left(a);
@@ -198,7 +199,7 @@
     if (me.down) return `<div class="act"><h2>You're down</h2><p>You have no hit points left, so your turns are skipped. A friend can heal you, or the DM can.</p><p class="soft">Stay here: you'll see it the moment you're back up.</p></div>`;
     if (rolling()) { const w = (s.need || []).map(nameOf); return `<div class="act"><h2>Turn order</h2>${orderList()}<p class="soft">${w.length ? `Still to roll: ${esc(w.join(', '))}` : 'Starting…'}</p></div>`; }
     if (aim === 'order' && battle()) return `<div class="act"><div class="head"><h2>Turn order</h2>${btn('back', 'Back')}</div>${orderList()}</div>`;
-    const a = aim && moveOf(aim); if (big && !SIDE.matches) return `<div class="act">${a ? `<div class="line"><p>Tap ${a.type === 'heal' ? 'a friend' : 'an enemy'} for <b>${esc(a.name)}</b>.</p></div>` : line()}${`<div class="end">${a || !battle() ? '' : doorButtons()}${btn('small', a ? 'Back to the list' : 'Your moves')}</div>`}</div>`;
+    const a = aim && moveOf(aim); if (big && !SIDE.matches) return `<div class="act">${a ? `<div class="line"><p>Tap ${a.type === 'heal' ? 'a friend' : 'an enemy'} for <b>${esc(a.name)}</b>.</p></div>` : line()}${`<div class="end">${a || !battle() ? '' : doorButtons()}${btn('small', a ? 'Back to the list' : mine() ? 'Moves' : 'Your moves')}${a ? '' : turnButtons()}</div>`}</div>`;
     return a ? aimPanel(a) : `<div class="act fill"><div>${line()}</div>${moves()}${ends()}</div>`;
   }
   function sheetTab() {
@@ -345,7 +346,7 @@
     aim(v) { aim = v; sel = null; big = false; $('right').scrollTop = 0; }, back() { aim = null; big = false; }, small() { big = false; sel = null; }, use(v) { use(aim, v); }, uncard,
     map() { if (!aim && (me.down || !steps())) return toast('You have no steps left this turn.', true); if (noBoard) return toast('The map could not load.', true); if (SIDE.matches) { aim = null; safe(() => B.focus(id)); return toast('Tap a lit square on the map.'); } big = true; follow(60); },
     walk() { if (sel) goTo(...sel); }, unsel() { sel = null; }, go() { goPlan = plan(); ask({ a: 'go' }); }, unplan() { ask({ a: 'queue', move: null, use: null }); }, nomove() { setPlan({ move: null }); }, nouse() { setPlan({ use: null }); },
-    door(v) { door(...xy(v)); }, end() { if (!act.acted && !sure) { sure = setTimeout(() => { sure = 0; draw(); }, 3500); return; } clearTimeout(sure); sure = 0; if (act.queue) drop({ move: null, use: null }); ask({ a: 'end' }); },
+    door(v) { door(...xy(v)); }, end() { if (!act.acted && !sure) { sure = setTimeout(() => { sure = 0; draw(); }, 3500); return; } clearTimeout(sure); sure = 0; if (act.queue) drop({ move: null, use: null }); ask({ a: 'end' }); }, hold() { clearTimeout(sure); sure = 0; if (ask({ a: 'hold' })) toast('Holding. You act again at the bottom of the list.'); },
     init() { ask({ a: 'init' }); }, stat(v) { ask({ a: 'roll', stat: v }); }, skill(v) { ask({ a: 'roll', skill: v }); }, dice(v) { ask({ a: 'dice', d: v }); },
     home() { over = 'home'; }, gohome() { if (!DEMO) location.href = './?home'; }, leave() { over = 'leave'; }, stay() { over = null; }, really() { over = null; leaving = true; net.leave(); }, code() { msg(''); openSplash(); }, again() { over = null; code = ''; joinScreen(); }, here() { over = null; net.connect(); },
   };
@@ -361,7 +362,7 @@
     you(m) { id = m.id; code = m.code; joining = leaving = false; over = null; msg(''); if (document.activeElement) document.activeElement.blur(); if (!DEMO) safe(() => history.replaceState(null, '', '?code=' + m.code)); draw(); },
     room(m) { room = m; draw(); },
     s(m) {
-      const fresh = !s || s.phase !== m.phase; s = m; me = token(id) || null; act = m.me || {}; if (!me) return draw(); cls = S.CLASSES[me.kind]; if (me.down) { aim = null; sel = null; big = false; } if (!mine()) { sel = null; clearTimeout(sure); sure = 0; } if (!battle() && aim === 'order') aim = null;
+      const fresh = !s || s.phase !== m.phase; s = m; me = token(id) || null; act = m.me || {}; if (!me) return draw(); cls = S.CLASSES[me.kind]; if (me.down) { aim = null; sel = null; big = false; } if (!mine()) { sel = null; clearTimeout(sure); sure = 0; } if (!battle() && aim === 'order') aim = null; if (big && mine() && !aim && !steps()) big = false;
       if (fresh && !aim) room4map(); alertTurn(false); if (B) safe(() => B.state(s)); draw();
     },
     ev: onEv, peek: onPeek,

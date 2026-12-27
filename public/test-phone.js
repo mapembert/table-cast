@@ -20,10 +20,10 @@
     }
     function push() {
       const t = tok('h1'), can = !t.down && (s.phase === 'explore' || s.turn === 'h1'); if (s.phase === 'explore') s.me.moveLeft = s.me.speed; else if (!can) s.me.moveLeft = 0;
-      const now = JSON.parse(JSON.stringify(s)); now.me.reach = can ? [...help.walk(s, t.x, t.y, s.me.moveLeft, 'h1')].filter(([, v]) => v.c && !v.busy).map(([k]) => k.split(',').map(Number)) : []; on.s(now);
+      const now = JSON.parse(JSON.stringify(s)); now.me.canHold = s.phase === 'battle' && can && s.order[s.order.length - 1].id !== 'h1' && (!s.me.acted || s.me.moveLeft > 0); now.me.reach = can ? [...help.walk(s, t.x, t.y, s.me.moveLeft, 'h1')].filter(([, v]) => v.c && !v.busy).map(([k]) => k.split(',').map(Number)) : []; on.s(now);
     }
     function turn(id) {
-      s.turn = id; const i = s.order.findIndex((o) => o.id === id), up = (n) => s.order[(i + n) % s.order.length].id; let n = 1; while (tok(up(n)).down) n++; s.next = up(n); if (id === 'h1') Object.assign(s.me, { moveLeft: s.me.speed, acted: false, conditions: [] });
+      s.turn = id; const i = s.order.findIndex((o) => o.id === id), up = (n) => s.order[(i + n) % s.order.length].id; let n = 1; while (tok(up(n)).down) n++; s.next = up(n); if (id === 'h1') { const { held } = s.me; Object.assign(s.me, { moveLeft: held ? held.left : s.me.speed, acted: held ? held.acted : false, held: null, conditions: [] }); for (const o of s.order) delete o.held; }
       ev({ e: 'turn', id, round: s.round }); push(); if (playing && id !== 'h1') later(2200, () => { if (s.turn === id) turn(s.next); });
     }
     function hurt(t, n) { t.pain = (t.pain || 0) + n; const max = S.MONSTERS[t.kind].hp; t.hurt = t.pain >= max ? 3 : t.pain > max / 2 ? 2 : 1; if (t.hurt === 3) { t.down = true; ev({ e: 'down', id: t.id }); } }
@@ -45,6 +45,7 @@
         case 'use': return use(m.key, m.target);
         case 'queue': s.me.queue = m.move || m.use ? { move: m.move, use: m.use } : null; return undefined;
         case 'go': { const q = s.me.queue; s.me.queue = null; return (q.move && walkTo(...q.move)) || (q.use && use(q.use.key, q.use.target)) || undefined; }
+        case 'hold': { const i = s.order.findIndex((o) => o.id === 'h1'), next = s.next, [o] = s.order.splice(i, 1); s.order.push({ ...o, late: true, held: true }); s.me.held = { left: s.me.moveLeft, acted: s.me.acted }; ev({ e: 'hold', id: 'h1' }); playing = true; return void turn(next); }
         case 'end': playing = true; return void turn(s.next);
         case 'roll': return void (m.stat ? check(S.ABILITIES[m.stat], S.MOD(cls.abilities[m.stat])) : check(m.skill, S.MOD(cls.abilities[S.SKILLS[m.skill]]) + (cls.skills.includes(m.skill) ? S.PROF : 0)));
         case 'dice': return void ev({ e: 'roll', n: 1, by: 'h1', name: 'Robin', label: m.d, d20: null, mod: 0, total: sum(m.d), dmg: null, target: null });

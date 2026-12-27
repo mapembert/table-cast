@@ -179,20 +179,33 @@ class Game {
   rollInit(t) {
     const d = this.d, mod = dexOf(t), roll = this.die(20) + mod;
     d.need = d.need.filter((id) => id !== t.id); d.order.push({ id: t.id, roll, mod });
-    const hero = (o) => (o.id[0] === 'h' ? 0 : 1); d.order.sort((a, b) => b.roll - a.roll || b.mod - a.mod || hero(a) - hero(b) || num(a.id) - num(b.id));
+    const hero = (o) => (o.id[0] === 'h' ? 0 : 1); d.order.sort((a, b) => (a.late || 0) - (b.late || 0) || b.roll - a.roll || b.mod - a.mod || hero(a) - hero(b) || num(a.id) - num(b.id));
     this.emit({ e: 'init', id: t.id, roll }, t);
   }
   awake(id) { const t = this.find(id); return !!t && !isDown(t); }
   // The next one in the order who is still standing. Counts a round when it starts from the top again.
-  advance() {
-    const d = this.d, n = d.order.length, at = d.order.findIndex((o) => o.id === d.turn); d.round = Math.max(1, d.round);
+  advance() { this.pass(this.d.order.findIndex((o) => o.id === this.d.turn)); }
+  pass(at) { // the turn goes to the first one after this place
+    const d = this.d, n = d.order.length; d.round = Math.max(1, d.round);
     for (let i = 1; i <= n; i++) {
-      const j = at + i, { id } = d.order[j % n]; if (!this.awake(id)) continue;
-      if (at >= 0 && j >= n) d.round++;
-      const t = this.find(id); d.turn = id; d.left = kindOf(t).speed; d.acted = false; t.dodge = false;
+      const j = at + i, o = d.order[j % n], { id } = o; if (!this.awake(id)) continue;
+      if (at >= 0 && j >= n) { d.round++; for (const x of d.order) delete x.held; } // what was held and not used is lost
+      const t = this.find(id), { held } = o; delete o.held; d.turn = id; d.left = held ? held.left : kindOf(t).speed; d.acted = held ? held.acted : false; if (!held) t.dodge = false; // after a hold it is still the same turn
       this.emit({ e: 'turn', id, round: d.round }, t); return;
     }
     d.turn = null; d.left = 0; d.acted = false;
+  }
+  // Hold: the rest of this turn comes at the bottom of the list, and the hero stays there. Once a round, and only if somebody they can see comes after them.
+  cantHold(t) {
+    const d = this.d; if (d.phase !== 'battle') return 'no'; if (d.turn !== t.id) return 'turn';
+    const at = d.order.findIndex((o) => o.id === t.id); if (d.order[at].waited === d.round || (d.acted && !d.left)) return 'used';
+    return d.order.slice(at + 1).some((o) => this.awake(o.id) && !this.find(o.id).hidden) ? null : 'no';
+  }
+  hold(t) {
+    const no = this.cantHold(t); if (no) return no;
+    const d = this.d, at = d.order.findIndex((o) => o.id === t.id), [o] = d.order.splice(at, 1);
+    d.order.push({ ...o, late: 1 + Math.max(0, ...d.order.map((x) => x.late || 0)), waited: d.round, held: { left: d.left, acted: d.acted } });
+    this.emit({ e: 'hold', id: t.id }, t); this.pass(at - 1); return null;
   }
   // After every change: a fight that can start does, and nobody who is gone or down keeps the turn.
   settle() {
@@ -228,6 +241,7 @@ class Game {
       case 'door': return this.myTurn(t) || this.door(m.x, m.y, t);
       case 'use': return this.myTurn(t) || this.use(t, m.key, m.target);
       case 'end': if (d.phase !== 'battle') return 'no'; if (d.turn !== t.id) return 'turn'; this.advance(); return null;
+      case 'hold': return this.hold(t);
       case 'init': if (d.phase !== 'battle') return 'no'; if (!d.need.includes(t.id)) return 'used'; this.rollInit(t); return null;
       case 'dice': return this.dice(m.d, t.id, t.name, false);
       case 'roll': return this.check(t, m);
@@ -417,10 +431,10 @@ class Game {
     const at = d.order.findIndex((o) => o.id === d.turn); let next = null;
     if (at >= 0) for (let i = 1; i < d.order.length && !next; i++) { const { id } = d.order[(at + i) % d.order.length]; if (this.awake(id) && sees(id)) next = id; }
     const v = { phase: d.phase, map: d.map, round: d.round, doors: { ...d.doors }, tokens, turn: sees(d.turn) ? d.turn : null, next, need: [...d.need],
-      order: d.order.filter(({ id }) => sees(id) && (this.awake(id) || this.find(id).side === 'hero')).map(({ id, roll }) => ({ id, roll })) };
+      order: d.order.filter(({ id }) => sees(id) && (this.awake(id) || this.find(id).side === 'hero')).map(({ id, roll, late, held }) => ({ id, roll, ...(late ? { late: true } : {}), ...(held ? { held: true } : {}) })) };
     if (me && me.side === 'hero') {
-      const can = !this.myTurn(me), battle = d.phase === 'battle';
-      v.me = { moveLeft: can ? this.canGo(me) : 0, speed: kindOf(me).speed, acted: battle && can && d.acted, uses: { ...me.uses }, reach: can ? this.reach(me) : [], queue: copy(me.queue), conditions: me.dodge ? ['dodge'] : [] };
+      const can = !this.myTurn(me), battle = d.phase === 'battle', { held } = d.order.find((o) => o.id === me.id) || {};
+      v.me = { moveLeft: can ? this.canGo(me) : 0, speed: kindOf(me).speed, acted: battle && can && d.acted, uses: { ...me.uses }, reach: can ? this.reach(me) : [], queue: copy(me.queue), conditions: me.dodge ? ['dodge'] : [], canHold: !this.cantHold(me), held: held ? { ...held } : null };
     }
     if (dm) v.dm = { pending: copy(Object.values(d.rolls)), canUndo: this.undo.length > 0 };
     return v;

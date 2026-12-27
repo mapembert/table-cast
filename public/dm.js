@@ -124,12 +124,12 @@
   const targets = (t, a) => s.tokens.filter((x) => x.id !== t.id && !x.down && (a.type === 'heal' ? x.side === t.side : x.side !== t.side)).sort((p, q) => dist(t, p) - dist(t, q));
 
   function paintOrder() {
-    const battle = s.phase === 'battle', el = $('#order'), rank = new Map(s.order.map((o) => [o.id, o.roll]));
+    const battle = s.phase === 'battle', el = $('#order'), rank = new Map(s.order.map((o) => [o.id, o.late ? '↓' : o.roll])), holds = new Set(s.order.filter((o) => o.held).map((o) => o.id));
     const list = battle ? [...s.order.map((o) => token(o.id)), ...s.tokens.filter((t) => !rank.has(t.id))].filter(Boolean).sort((a, b) => s.need.includes(b.id) - s.need.includes(a.id)) : [...s.tokens].sort((a, b) => (a.side === 'hero' ? 0 : 1) - (b.side === 'hero' ? 0 : 1));
     const none = !s.tokens.some((t) => t.side === 'hero');
     const row = (t) => {
       const need = battle && s.need.includes(t.id), now = battle && s.turn === t.id, nx = battle && s.next === t.id && !now;
-      const st = [t.down ? 'Down' : '', now ? 'Now' : nx ? 'Next' : '', need ? 'Has to roll' : '', t.hidden ? 'Hidden' : '', awayOf(t.id) ? 'Away' : ''].filter(Boolean).join(', ');
+      const st = [t.down ? 'Down' : '', now ? 'Now' : nx ? 'Next' : '', need ? 'Has to roll' : '', battle && holds.has(t.id) ? 'Holding' : '', t.hidden ? 'Hidden' : '', awayOf(t.id) ? 'Away' : ''].filter(Boolean).join(', ');
       return `<li class="${now ? 'now' : ''}${t.down ? ' down' : ''}${t.hidden ? ' hid' : ''}${need ? ' need' : ''}"><button type="button" class="row" data-do="pick" data-id="${esc(t.id)}" data-k="o-${esc(t.id)}" aria-pressed="${sel === t.id}">${face(t)}<span class="n"><b>${esc(t.name)}</b>${st ? `<small>${esc(st)}</small>` : ''}</span><span class="h">${t.hp}<small>/${t.max}</small></span>${battle ? `<span class="r" title="Turn order roll">${rank.has(t.id) ? rank.get(t.id) : '–'}</span>` : ''}</button>${need ? `<button type="button" data-do="init" data-id="${esc(t.id)}" data-k="i-${esc(t.id)}" aria-label="Roll for ${esc(t.name)}">Roll</button>` : ''}</li>`;
     };
     const quit = ask && ask.what === 'peace';
@@ -177,6 +177,7 @@
     else if (ev.e === 'heal') say(`${n(ev.target)} got <b>${esc(ev.n)}</b> HP back`);
     else if (ev.e === 'down') say(`${n(ev.id)} is down`);
     else if (ev.e === 'turn') say(`Round ${esc(ev.round)}: ${n(ev.id)}'s turn`);
+    else if (ev.e === 'hold') say(`${n(ev.id)} holds, and acts at the bottom of the list`);
     else if (ev.e === 'init') say(`${n(ev.id)} rolled <b>${esc(ev.roll)}</b> for the turn order`);
     else if (ev.e === 'battle') say('The battle starts'); else if (ev.e === 'peace') say('The battle is over');
     else if (ev.e === 'door') say(ev.open ? 'A door opened' : 'A door closed'); else if (ev.e === 'undo') say('You took back the last step');
