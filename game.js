@@ -25,7 +25,9 @@ const goodMap = (m) => !!m && Array.isArray(m.tiles) && m.tiles.length > 0 && m.
 const kindOf = (t) => (t.side === 'hero' ? S.CLASSES : S.MONSTERS)[t.kind];
 const speedOf = (t) => Math.max(0, kindOf(t).speed - (t.slow ? 2 : 0));
 // What everybody may know about somebody in a fight.
-const tagsOf = (t) => (isDown(t) ? [] : [t.slow && 'slow', t.lit && 'glow', t.dodge && 'dodge', t.free && 'free', t.shield && 'shield', t.reacted && 'spent'].filter(Boolean));
+const dying = (t) => t.side === 'hero' && isDown(t) && !t.stable && !t.dead;
+const wake = (t) => { delete t.saves; delete t.stable; delete t.dead; delete t.rolled; };
+const tagsOf = (t) => (isDown(t) ? (t.side === 'hero' ? [t.dead ? 'dead' : t.stable ? 'stable' : 'dying'] : []) : [t.slow && 'slow', t.lit && 'glow', t.helped && 'help', t.dodge && 'dodge', t.free && 'free', t.shield && 'shield', t.reacted && 'spent'].filter(Boolean));
 const dexOf = (t) => S.MOD(t.side === 'hero' ? kindOf(t).abilities.dex : kindOf(t).dex);
 const useKey = (a) => (a.slot ? 'slot' : a.key); // big spells share the slots
 const usesOf = (k) => Object.fromEntries(k.actions.filter((a) => a.uses !== null).map((a) => [useKey(a), a.uses]));
@@ -207,14 +209,15 @@ class Game {
     this.emit({ e: 'init', id: t.id, roll, name: t.name }, t);
   }
   awake(id) { const t = this.find(id); return !!t && !isDown(t); }
+  acts(id) { const t = this.find(id); return !!t && (!isDown(t) || (dying(t) && !t.rolled)); } // who is dying has a turn too: for a death save
   // The next one in the order who is still standing. Counts a round when it starts from the top again.
   advance() { this.pass(this.d.order.findIndex((o) => o.id === this.d.turn)); }
   pass(at) { // the turn goes to the first one after this place
-    const d = this.d, n = d.order.length, was = this.find(d.turn); d.round = Math.max(1, d.round); if (was) delete was.free; // it lasts until the end of the turn
+    const d = this.d, n = d.order.length, was = this.find(d.turn); d.round = Math.max(1, d.round); if (was) { delete was.free; delete was.rolled; } // it lasts until the end of the turn
     for (let i = 1; i <= n; i++) {
-      const j = at + i, o = d.order[j % n], { id } = o; if (!this.awake(id)) continue;
+      const j = at + i, o = d.order[j % n], { id } = o; if (!this.acts(id)) continue;
       if (at >= 0 && j >= n) { d.round++; for (const x of d.order) delete x.held; } // what was held and not used is lost
-      const t = this.find(id), { held } = o; delete o.held; d.turn = id; for (const x of this.all) if (x.slow === id) delete x.slow;
+      const t = this.find(id), { held } = o; delete o.held; d.turn = id; for (const x of this.all) { if (x.slow === id) delete x.slow; if (x.helped === id) delete x.helped; }
       d.left = held ? held.left : speedOf(t); d.acted = held ? held.acted : false; d.bonus = held ? !!held.bonus : false; if (!held) { t.dodge = false; delete t.free; delete t.reacted; delete t.shield; } else if (held.free) t.free = true; // after a hold it is still the same turn
       this.emit({ e: 'turn', id, round: d.round }, t); return;
     }
@@ -222,7 +225,7 @@ class Game {
   }
   // Hold: the rest of this turn comes at the bottom of the list, and the hero stays there. Once a round, and only if somebody they can see comes after them.
   cantHold(t) {
-    const d = this.d; if (d.phase !== 'battle') return 'no'; if (d.turn !== t.id) return 'turn';
+    const d = this.d; if (d.phase !== 'battle') return 'no'; if (d.turn !== t.id) return 'turn'; if (isDown(t)) return 'down';
     const at = d.order.findIndex((o) => o.id === t.id); if (d.order[at].waited === d.round || (d.acted && !d.left)) return 'used';
     return d.order.slice(at + 1).some((o) => this.awake(o.id) && !this.find(o.id).hidden) ? null : 'no';
   }
@@ -237,8 +240,8 @@ class Game {
     const d = this.d; if (d.phase !== 'battle') return;
     d.need = d.need.filter((id) => this.find(id));
     for (const id of [...d.need]) if (!this.awake(id)) this.rollInit(this.find(id)); // nobody waits for a hero who is down
-    const ready = d.order.some((o) => this.awake(o.id));
-    if (d.round === 0 ? !d.need.length && ready : !this.awake(d.turn) && (ready || d.turn !== null)) this.advance();
+    const ready = d.order.some((o) => this.acts(o.id));
+    if (d.round === 0 ? !d.need.length && ready : !this.acts(d.turn) && (ready || d.turn !== null)) this.advance();
     d.order = d.order.filter((o) => this.find(o.id));
   }
 
@@ -265,7 +268,8 @@ class Game {
       case 'move': return this.myTurn(t) || this.walk(t, m.x, m.y);
       case 'door': return this.myTurn(t) || this.door(m.x, m.y, t);
       case 'use': return this.myTurn(t) || this.use(t, m.key, m.target);
-      case 'end': if (d.phase !== 'battle') return 'no'; if (d.turn !== t.id) return 'turn'; this.advance(); return null;
+      case 'end': if (d.phase !== 'battle') return 'no'; if (d.turn !== t.id) return 'turn'; if (dying(t) && !t.rolled) return this.deathSave(t); this.advance(); return null;
+      case 'save': if (d.phase !== 'battle' || !dying(t)) return 'no'; if (d.turn !== t.id) return 'turn'; return t.rolled ? 'used' : this.deathSave(t);
       case 'hold': return this.hold(t);
       case 'react': return this.react(t, m.roll);
       case 'init': if (d.phase !== 'battle') return 'no'; if (!d.need.includes(t.id)) return 'used'; this.rollInit(t); return null;
@@ -281,16 +285,17 @@ class Game {
     switch (m.a) {
       case 'battle': return this.battle();
       case 'peace':
-        if (d.phase !== 'battle') return 'no'; if (![undefined, null, 'won', 'flee'].includes(m.why)) return 'bad';
-        { const foes = this.monsters.filter((x) => !x.hidden && !isDown(x)), fell = [...new Set(d.fell || [])].map((id) => this.find(id)).filter((x) => x && isDown(x) && !x.hidden), why = m.why || (fell.some((x) => x.side === 'monster') && !foes.length ? 'won' : null); d.fell = [];
+        if (d.phase !== 'battle') return 'no'; if (![undefined, null, 'won', 'flee', 'lost'].includes(m.why)) return 'bad';
+        { const foes = this.monsters.filter((x) => !x.hidden && !isDown(x)), fell = [...new Set(d.fell || [])].map((id) => this.find(id)).filter((x) => x && isDown(x) && !x.hidden), why = m.why || (this.heroes.length && this.heroes.every(isDown) ? 'lost' : fell.some((x) => x.side === 'monster') && !foes.length ? 'won' : null); d.fell = [];
           this.emit({ e: 'peace', why, fell: fell.map((x) => x.name), fled: why === 'flee' ? foes.map((x) => x.name) : [] }); if (why === 'flee') for (const x of foes) delete d.tokens[x.id]; }
-        Object.assign(d, { phase: 'explore', round: 0, turn: null, left: 0, acted: false, bonus: false, order: [], need: [] }); for (const h of this.all) { h.dodge = false; h.queue = null; delete h.free; delete h.reacted; delete h.slow; delete h.shield; delete h.lit; }
+        Object.assign(d, { phase: 'explore', round: 0, turn: null, left: 0, acted: false, bonus: false, order: [], need: [] }); for (const h of this.all) { h.dodge = false; h.queue = null; delete h.free; delete h.reacted; delete h.slow; delete h.shield; delete h.lit; delete h.helped; delete h.edge; if (dying(h)) { wake(h); h.stable = true; } } // no more danger: friends look after who is down
         this.tidy(); return null;
       case 'next':
         if (d.phase !== 'battle') return 'no';
         // Before the first turn this starts the fight without the heroes who have not rolled; they can still roll later.
         if (d.round === 0 && !d.order.some((o) => this.awake(o.id))) for (const id of [...d.need]) this.rollInit(this.find(id));
-        if (!d.order.some((o) => this.awake(o.id))) return 'no';
+        if (!d.order.some((o) => this.acts(o.id))) return 'no';
+        { const o = this.find(d.turn); if (o && dying(o) && !o.rolled) return this.deathSave(o); } // the player did not roll: the dice do not wait
         this.advance(); return null;
       case 'init':
         if (!t) return 'bad'; if (d.phase !== 'battle') return 'no'; if (!d.need.includes(t.id)) return 'used';
@@ -311,7 +316,9 @@ class Game {
         if (!m.on) { this.show(t); t.shown = true; return null; }
         if (!t.hidden) this.q.push({ to: null, ev: { e: 'gone', id: t.id } }); delete t.shown; delete t.lurk; t.hidden = true; return null;
       case 'decide': return this.decide(m.roll, m.ok);
-      case 'edge': return this.edge(m.roll, m.on);
+      case 'edge': return this.edge(m.roll, m.on, m.why);
+      case 'grant': // advantage or disadvantage on their next attack, given before the dice
+        if (!t || ![null, 'adv', 'dis'].includes(m.on)) return 'bad'; if (d.phase !== 'battle' || (t.edge || null) === m.on) return 'no'; if (m.on) t.edge = m.on; else delete t.edge; return null;
       case 'dice': return m.secret !== undefined && m.secret !== null && typeof m.secret !== 'boolean' ? 'bad' : this.dice(m.d, 'dm', 'DM', m.secret === true);
       default: return 'bad';
     }
@@ -364,7 +371,8 @@ class Game {
     const a = typeof k === 'string' && kindOf(t).actions.find((x) => x.key === k); if (!a) return 'bad';
     if (a.type === 'self' || a.range === 0) { if (target !== undefined && target !== null && target !== t.id) return 'bad'; } else if (target === undefined || target === null) { if (a.type !== 'heal') return 'bad'; }
     const o = a.type === 'self' || a.range === 0 || target === undefined || target === null ? t : this.find(target);
-    if (!o || (o.hidden && t.side === 'hero') || (o.side === t.side) !== (a.type === 'heal' || a.type === 'self')) return 'bad';
+    if (!o || (o.hidden && t.side === 'hero') || (a.type !== 'help' && (o.side === t.side) !== (a.type === 'heal' || a.type === 'self'))) return 'bad';
+    if (a.type === 'help' && o.side === t.side) return o === t ? 'bad' : dying(o) ? { a, o } : 'no'; if (a.type === 'heal' && o.dead) return 'no';
     if (a.react) return 'no'; if (a.uses !== null && !(t.uses[useKey(a)] > 0)) return 'used';
     if (isDown(o) && a.type !== 'heal') return 'down';
     return { a, o };
@@ -374,18 +382,30 @@ class Game {
     const { a, o } = aim, hero = t.side === 'hero';
     // One action a turn. Outside a fight: one attack at a time, until the DM has decided. The DM may let a monster act again.
     if (hero && (mine ? (a.bonus ? d.bonus : d.acted) : Object.values(d.rolls).some((r) => r.by === t.id))) return 'used';
-    if (a.type === 'self' && d.phase !== 'battle') return 'no';
+    if ((a.type === 'self' || a.type === 'help') && d.phase !== 'battle') return 'no';
     if (dist(t, o) > a.range) return 'far'; if (!this.clear(t, o)) return 'blocked';
-    const attack = a.type !== 'self' && a.type !== 'heal';
+    const attack = !['self', 'heal', 'help'].includes(a.type);
     if (a.type === 'heal' && o.hp >= o.max) return 'no'; if (attack && Object.keys(d.rolls).length >= MAX.pending) return 'no';
 
     if (mine) { if (a.bonus) d.bonus = true; else d.acted = true; } if (a.uses !== null) t.uses[useKey(a)]--;
     if (a.type === 'self') { if (a.key === 'dash') { if (mine) d.left += speedOf(t); } else if (a.key === 'disengage') t.free = true; else t.dodge = true; this.emit({ e: 'self', id: t.id, key: a.key, name: a.name }, t); return null; }
+    if (a.type === 'help') {
+      if (o.side !== t.side) { o.helped = t.id; this.emit({ e: 'self', id: t.id, key: 'help', name: `Help against ${o.name}` }, t); return null; }
+      const d20 = this.die(20), k = kindOf(t), mod = S.MOD(k.abilities[S.SKILLS.Medicine]) + (k.skills.includes('Medicine') ? S.PROF : 0); this.roll({ by: t.id, name: t.name, label: `First aid for ${o.name}: Medicine, 10 or more`, d20, mod, total: d20 + mod });
+      if (d20 + mod >= 10) { wake(o); o.stable = true; this.emit({ e: 'save', id: o.id, end: 'stable' }, o); } return null;
+    }
     if (a.type === 'heal') { const n = this.sum(parseDice(a.dmg)); this.heal(o, n, t, a.name); return null; }
     if (!a.cone) { this.swing(t, o, a); return null; }
     const dmg = Math.max(0, this.sum(parseDice(a.dmg))); // one roll of damage for everybody in the flames
     for (const x of this.all) if (x === o || (x !== t && !isDown(x) && S.cone(t, o, a.range, x) && this.clear(t, x))) if (Object.keys(d.rolls).length < MAX.pending) this.swing(t, x, a, false, dmg);
     return null;
+  }
+  // A hero at 0 hit points, on their turn: 10 or more is a success. Three of either decide. A 20 brings them back at once, a 1 counts twice.
+  deathSave(t) {
+    const d20 = this.die(20), s = { ok: 0, bad: 0, ...t.saves }; if (d20 >= 10) s.ok++; else s.bad += d20 === 1 ? 2 : 1;
+    this.roll({ by: t.id, name: t.name, label: 'Death save', d20, total: d20 }); let end = null;
+    if (d20 === 20) { end = 'up'; wake(t); t.hp = 1; } else if (s.ok >= 3) { end = 'stable'; wake(t); t.stable = true; } else if (s.bad >= 3) { end = 'dead'; wake(t); t.dead = true; } else t.saves = s;
+    this.emit({ e: 'save', id: t.id, d20, ok: Math.min(3, s.ok), bad: Math.min(3, s.bad), end }, t); if (end !== 'up') { t.rolled = true; this.advance(); } return null;
   }
   // Roll an attack. It waits for the DM. opp: an opportunity attack.
   swing(t, o, a, opp = false, dmg = null) {
@@ -393,9 +413,11 @@ class Game {
     const r = { by: t.id, name: t.name, label: a.name, target: o.id, key: a.key, fx: a.fx, ok: true, ...(opp ? { opp } : {}), ...(a.half ? { half: true } : {}) }; let times = 1;
     if (a.hit !== null) {
       r.d20 = this.die(20); r.dice = [r.d20]; const close = a.range > 1 && this.all.some((x) => x.side !== t.side && !isDown(x) && !x.hidden && dist(x, t) <= 1);
-      const lit = !!o.lit; delete o.lit; // both cancel out
-      if ((o.dodge || close) !== lit) { r.dice.push(this.die(20)); r.d20 = Math[lit ? 'max' : 'min'](...r.dice); r[lit ? 'adv' : 'dis'] = true; r.why = lit ? 'the target glows' : o.dodge ? 'the target dodges' : 'an enemy is too close to aim well'; }
-      r.mod = a.hit; r.total = r.d20 + r.mod; r.ok = r.d20 === 20 || (r.d20 !== 1 && r.total >= acOf(o));
+      const ally = o.helped && o.helped !== t.id && t.side === 'hero' ? this.find(o.helped) : null, glow = !!o.lit, lit = glow || !!ally; delete o.lit; if (ally) delete o.helped; // both cancel out
+      const wall = a.range > 1 && this.all.find((x) => x !== t && x !== o && !isDown(x) && !x.hidden && S.cover(t, o, x)); if (wall) r.cover = wall.name;
+      const gift = t.edge; delete t.edge; const up = lit || gift === 'adv', low = !!(o.dodge || close || gift === 'dis');
+      if (low !== up) { r.dice.push(this.die(20)); r.d20 = Math[up ? 'max' : 'min'](...r.dice); r[up ? 'adv' : 'dis'] = true; r.why = gift === (up ? 'adv' : 'dis') ? 'the DM gave it' : up ? (glow ? 'the target glows' : `${ally.name} helps`) : o.dodge ? 'the target dodges' : 'an enemy is too close to aim well'; }
+      r.mod = a.hit; r.total = r.d20 + r.mod; r.ok = r.d20 === 20 || (r.d20 !== 1 && r.total >= acOf(o) + (r.cover ? 2 : 0));
       if (r.d20 === 20) { r.crit = true; times = 2; }
     } else if (a.save) { // here the d20 is the target's
       const st = a.save.stat; r.d20 = this.die(20); r.mod = o.side === 'hero' ? S.MOD(kindOf(o).abilities[st]) : st === 'dex' ? dexOf(o) : 0;
@@ -405,11 +427,11 @@ class Game {
     const done = this.roll(r, !!t.hidden || !!o.hidden); d.rolls[done.n] = done;
   }
   // The DM gives an attack that waits advantage ('adv') or disadvantage ('dis'), or takes it back (null). The second die is rolled once.
-  edge(n, on) {
-    if (typeof n !== 'number' || !has(this.d.rolls, n) || ![null, 'adv', 'dis'].includes(on)) return 'bad'; const r = this.d.rolls[n], by = this.find(r.by), o = this.find(r.target), a = by && kindOf(by).actions.find((x) => x.key === r.key);
-    if (!r.dice || !a) return 'no'; if ((r.adv ? 'adv' : r.dis ? 'dis' : null) === on) return 'no';
-    if (on && r.dice.length < 2) r.dice.push(this.die(20)); delete r.adv; delete r.dis; delete r.why; r.d20 = !on ? r.dice[0] : Math[on === 'adv' ? 'max' : 'min'](...r.dice); if (on) r[on] = true;
-    r.total = r.d20 + r.mod; r.ok = r.d20 === 20 || (r.d20 !== 1 && r.total >= acOf(o)); const crit = r.d20 === 20;
+  edge(n, on, why) {
+    if (typeof n !== 'number' || !has(this.d.rolls, n) || ![null, 'adv', 'dis'].includes(on) || (why !== undefined && why !== null && (typeof why !== 'string' || !why.trim() || why.length > 40))) return 'bad'; const r = this.d.rolls[n], by = this.find(r.by), o = this.find(r.target), a = by && kindOf(by).actions.find((x) => x.key === r.key);
+    if (!r.dice || !a) return 'no'; if ((r.adv ? 'adv' : r.dis ? 'dis' : null) === on && !(on && why && why !== r.why)) return 'no';
+    if (on && r.dice.length < 2) r.dice.push(this.die(20)); delete r.adv; delete r.dis; delete r.why; r.d20 = !on ? r.dice[0] : Math[on === 'adv' ? 'max' : 'min'](...r.dice); if (on) { r[on] = true; if (why) r.why = why.trim(); }
+    r.total = r.d20 + r.mod; r.ok = r.d20 === 20 || (r.d20 !== 1 && r.total >= acOf(o) + (r.cover ? 2 : 0)); const crit = r.d20 === 20;
     if (crit && !r.crit) { r.plain = r.dmg; r.dmg += this.sum({ ...parseDice(a.dmg), plus: 0 }); r.crit = true; } else if (!crit && r.crit) { r.dmg = r.plain ?? Math.max(0, this.sum(parseDice(a.dmg))); delete r.crit; }
     this.emit({ e: 'roll', ...r, again: on || 'plain' }, by, o); return null;
   }
@@ -417,23 +439,25 @@ class Game {
   react(t, n) {
     const r = typeof n === 'number' && has(this.d.rolls, n) ? this.d.rolls[n] : null, a = kindOf(t).actions.find((x) => x.react); if (!r || !a || r.target !== t.id) return 'bad';
     if (isDown(t)) return 'down'; if (t.reacted || !(t.uses[useKey(a)] > 0)) return 'used'; if (!r.dice || !r.ok || r.crit) return 'no';
-    t.uses[useKey(a)]--; t.reacted = t.shield = true; for (const x of Object.values(this.d.rolls)) if (x.target === t.id && x.dice && !x.crit) x.ok = x.total >= acOf(t);
+    t.uses[useKey(a)]--; t.reacted = t.shield = true; for (const x of Object.values(this.d.rolls)) if (x.target === t.id && x.dice && !x.crit) x.ok = x.total >= acOf(t) + (x.cover ? 2 : 0);
     this.emit({ e: 'shield', id: t.id, ok: !r.ok }, t); return null;
   }
   decide(n, ok) {
     if (typeof n !== 'number' || typeof ok !== 'boolean' || !has(this.d.rolls, n)) return 'bad';
     const r = this.d.rolls[n], o = this.find(r.target), by = this.find(r.by), seen = by && !by.hidden ? by.id : null; delete this.d.rolls[n];
+    const from = this.q.length;
     if (!ok && r.half && r.dmg > 1) this.hurt(o, Math.floor(r.dmg / 2), { by: seen, fx: r.fx, n, half: true });
     else if (!ok) this.emit({ e: 'miss', by: by ? by.id : null, target: o.id, fx: r.fx, n }, by, o);
     else { const a = by && kindOf(by).actions.find((x) => x.key === r.key), slow = !!(a && a.slow && this.d.phase === 'battle'); this.hurt(o, r.dmg, { by: seen, fx: r.fx, n, ...(slow ? { slow } : {}) }); if (a && a.slow && !isDown(o) && this.d.phase === 'battle') o.slow = by.id; if (a && a.lit && !isDown(o)) o.lit = true; } // a hit shows in the hero's HP anyway, but not who did it
+    if (n <= this.c.n && !this.q.slice(from).some((x) => x.to === null && x.ev.n === n)) this.q.push({ to: null, ev: { e: 'settled', n } }); // it went out of sight meanwhile: everybody saw the dice, so tell that it is over, not how
     return null;
   }
   hurt(o, dmg, { by, fx, ...more }) { // more: n, the roll this answers; slow, half: what else to tell
     const was = o.hp; o.hp = Math.max(0, o.hp - dmg); this.emit({ e: 'hit', by, target: o.id, fx, dmg, ...more }, o);
-    if (was > 0 && isDown(o)) { o.dodge = false; if (this.d.phase === 'battle') (this.d.fell = this.d.fell || []).push(o.id); this.emit({ e: 'down', id: o.id }, o); }
+    if (was > 0 && isDown(o)) { o.dodge = false; if (o.side === 'hero') { wake(o); o.queue = null; if (this.d.phase !== 'battle') o.stable = true; else if (this.d.turn === o.id) o.rolled = true; } if (this.d.phase === 'battle') (this.d.fell = this.d.fell || []).push(o.id); this.emit({ e: 'down', id: o.id }, o); }
   }
   heal(o, n, by, label) {
-    const was = o.hp; o.hp = Math.min(o.max, o.hp + n);
+    const was = o.hp; o.hp = Math.min(o.max, o.hp + n); if (o.side === 'hero') wake(o);
     this.emit({ e: 'heal', by: by && !by.hidden ? by.id : null, target: o.id, n: o.side === 'hero' ? o.hp - was : n, ...(label ? { label } : {}) }, o);
     if (was > 0 || o.side === 'hero') return;
     if (this.at(o.x, o.y, o).length || !this.open(o.x, o.y)) { const from = [o.x, o.y]; [o.x, o.y] = this.nearest(o.x, o.y, { not: o }); this.emit({ e: 'move', id: o.id, path: [from, [o.x, o.y]] }, o); } // somebody stands where it fell
@@ -498,9 +522,9 @@ class Game {
     const d = this.d, dm = who === 'dm', me = !dm && this.find(who), sees = (id) => { const t = this.find(id); return !!t && (dm || !t.hidden); };
     const tokens = this.all.filter((t) => dm || !t.hidden).sort((a, b) => (a.side === b.side ? num(a.id) - num(b.id) : a.side === 'hero' ? -1 : 1)).map((t) => ({
       id: t.id, side: t.side, kind: t.kind, name: t.name, color: t.color, x: t.x, y: t.y, down: isDown(t), hurt: isDown(t) ? 3 : t.hp >= t.max ? 0 : t.hp > t.max / 2 ? 1 : 2,
-      ...(dm || t.side === 'hero' ? { hp: t.hp, max: t.max } : {}), ...(dm && t.hidden ? { hidden: true } : {}), ...(tagsOf(t).length ? { tags: tagsOf(t) } : {}) }));
+      ...(dm || t.side === 'hero' ? { hp: t.hp, max: t.max } : {}), ...(dm && t.hidden ? { hidden: true } : {}), ...(dm && t.edge ? { edge: t.edge } : {}), ...(tagsOf(t).length ? { tags: tagsOf(t) } : {}), ...(t.saves ? { saves: { ...t.saves } } : {}) }));
     const at = d.order.findIndex((o) => o.id === d.turn); let next = null;
-    if (at >= 0) for (let i = 1; i < d.order.length && !next; i++) { const { id } = d.order[(at + i) % d.order.length]; if (this.awake(id) && sees(id)) next = id; }
+    if (at >= 0) for (let i = 1; i < d.order.length && !next; i++) { const { id } = d.order[(at + i) % d.order.length]; if (this.acts(id) && sees(id)) next = id; }
     const v = { phase: d.phase, map: d.map, round: d.round, doors: { ...d.doors }, tokens, turn: sees(d.turn) ? d.turn : null, next, need: [...d.need],
       order: d.order.filter(({ id }) => sees(id) && (this.awake(id) || this.find(id).side === 'hero')).map(({ id, roll, late, held }) => ({ id, roll, ...(late ? { late: true } : {}), ...(held ? { held: true } : {}) })) };
     if (!dm) { const view = this.inView; v.fog = Array.from({ length: this.h }, (_, y) => { const row = d.seen[y] || ''; let r = ''; for (let x = 0; x < this.w; x++) r += view.has(key(x, y)) ? '2' : row[x] === '1' ? '1' : '0'; return r; }); }

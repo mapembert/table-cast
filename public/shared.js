@@ -7,6 +7,7 @@
 //   hit    added to a d20 against the target's armor. save: the target rolls instead, d20 + its modifier, and must reach dc to
 //          avoid ALL damage. hit and save both null on an attack: it never misses.
 //   bonus  true: a bonus action, one a turn besides the action. slow: a hit takes this many squares off the target's next move.
+//   type 'help': no damage, on an enemy next to you or on a friend who is dying.
 //   uses   times until a rest, or null for no limit. slot: true: a big spell; all of them share the caster's 2 spell slots.
 //   cone   everybody in S.cone() has to save. half: a save still means half the damage. react: only as an answer to an attack on you, +5 armor.
 // `color` everywhere in the messages is a number, 0 to 5: the place in S.COLORS. `dex` of a monster is a score, like `abilities`.
@@ -16,7 +17,8 @@
   const dodge = () => act('dodge', 'Dodge', 'self', 0, { fx: 'guard', text: 'Attacks against you have disadvantage until your next turn starts.' });
   const basics = () => [dodge(),
     act('dash', 'Dash', 'self', 0, { fx: 'guard', text: 'Use your action to run: you get your full speed again this turn.' }),
-    act('disengage', 'Disengage', 'self', 0, { fx: 'guard', text: 'Step back with care: enemies cannot strike you as you walk away this turn.' })];
+    act('disengage', 'Disengage', 'self', 0, { fx: 'guard', text: 'Step back with care: enemies cannot strike you as you walk away this turn.' }),
+    act('help', 'Help', 'help', 1, { fx: 'guard', text: 'Next to an enemy: distract it, and the next friend who attacks it has advantage. Next to a friend who is dying: first aid. A Medicine check of 10 saves them.' })];
   const abilities = (str, dex, con, int, wis, cha) => ({ str, dex, con, int, wis, cha });
   const bag = (o) => Object.entries(o).map(([name, n]) => ({ name, n }));
 
@@ -96,6 +98,8 @@
       Medicine: 'wis', Nature: 'int', Perception: 'wis', Performance: 'cha', Persuasion: 'cha', Religion: 'int', 'Sleight of Hand': 'dex', Stealth: 'dex', Survival: 'wis' },
     PROF: 2,
     FX: ['slash', 'stab', 'smash', 'arrow', 'fire', 'frost', 'magic', 'holy', 'heal', 'guard'],
+    // Does somebody on square c stand between a and b? That is half cover: +2 armor.
+    cover: (a, b, c) => { const ux = b.x - a.x, uy = b.y - a.y, n = Math.hypot(ux, uy), vx = c.x - a.x, vy = c.y - a.y; if (!n) return false; const along = (vx * ux + vy * uy) / n; return along > 0.3 && along < n - 0.3 && Math.abs(vx * uy - vy * ux) / n < 0.45; },
     // Is square c in the cone that starts at a, `range` squares long, towards b? As wide as it is far.
     cone: (a, b, range, c) => { const ux = b.x - a.x, uy = b.y - a.y, n = Math.hypot(ux, uy), vx = c.x - a.x, vy = c.y - a.y; if (!n || (!vx && !vy) || Math.max(Math.abs(vx), Math.abs(vy)) > range) return false; const along = (vx * ux + vy * uy) / n, side = Math.abs(vx * uy - vy * ux) / n; return along > 0.4 && side <= along / 2 + 0.3; },
     MOD: (score) => Math.floor((score - 10) / 2),

@@ -288,3 +288,138 @@ Bram's natural 20 for 17 was a couch-cheer moment. But his first turn left the p
 - **The phone** tells you about free strikes by you and against you, keeps the map still while enemies are already in view, and has a button to find your hero.
 - **Spells:** two shared slots, Burning Hands as a real cone, Shield as a question on the phone, Healing Word and a glow from Guiding Bolt.
 - **Fixed:** Disengage now ends with the turn, and names in a crowd keep their number.
+
+## Round 2
+
+### Dungeon master
+
+**Round 2, DM.** The heroes lost. Oswin and Bram both dropped to 0 HP late in round 2; I stopped in round 3 of the planned 4.
+
+**Bugs**
+1. The blue walking squares vanish when I tap **Move**, exactly when I need them.
+2. Tapping a blue square without Move closes the monster panel instead of walking.
+3. If I'm choosing a target when the turn changes, the old monster's panel stays. I nearly shot with Goblin 3 on Skeleton 4's turn.
+4. On the chosen Advantage button, the dark text is unreadable.
+5. "Actions" collides with "Already acted, 6 squares left to walk".
+
+**What I wanted to do**
+- Could: ambush with skeletons, attack from behind, hit and Slip away, give advantage twice.
+- Could not: end with "The heroes fall" or "captured". The choices are win, flee or just stop.
+- Could not: do anything for a dying hero except Heal.
+
+**Rules**
+- Right: Shield raised Oswin's armor to 19 and turned a hit into a miss.
+- Right: Burning Hands gave three separate saves, half damage on a success.
+- Missing: death saves. Downed heroes' turns were skipped; players could only roll ability checks.
+
+**Fun: 9/10.** Oswin ran into the monsters, burned three, then fell while retreating; a natural 20 felled Bram. Real drama, but the ending fell flat. I caused part of it: Oswin fell only because I gave the skeleton advantage.
+
+**Since last time**
+- Better: danger, Shield prompt, both dice shown, Slip away marked, all panel buttons visible.
+- Worse: walking monsters is more confusing.
+
+**Top 3 small changes**
+1. Keep squares lit during Move, and let a tap on one walk.
+2. Death saves: one big button on a downed hero's turn.
+3. Add the ending "The heroes fall".
+
+### Bram, the Fighter
+
+**Round 2 (Bram).** Four enemies in front, a goblin from behind. Oswin and I both fell in round 2. We lost.
+
+**Bugs**
+1. After my Greatsword miss was settled, my phone kept saying "The DM is deciding" for nearly a minute, with no Hold button, until I ended my turn. (I had used "Do it" with Second Wind.)
+2. Second Wind healed me 2, but I never saw a heal card.
+3. One blocked step ("You can no longer walk there") hid "Do it" for my whole plan. I had to delete the walk first.
+4. With three plan parts, "Greatsword on Goblin 3" is cut off.
+5. My planned walk line stayed on the map after I dropped.
+6. My phone gave no message when Oswin fell.
+
+**Wanted to do**
+- Hold the doorway, heal after attacking, plan a rescue: yes.
+- At 0 HP: nothing. No death saves, only "your turns are skipped".
+- Dash and Dodge: not used.
+
+**Rules**
+Leaving Goblin 5's reach cost me a critical hit for 7, clearly announced: correct. Missing death saves is the biggest gap. The DM gave Skeleton 4 advantage on the hit that dropped Oswin; the TV showed both dice, but no reason.
+
+**Fun: 7/10.** Tension 9: the ambush behind us was brilliant. Then I watched for two minutes with nothing to do. Between my two turns I waited three minutes.
+
+**Better:** opportunity attacks on my phone, plans, hit messages. **Worse:** the stuck "deciding". The ending said only "The fight is over"; the TV listed the fallen, not who won.
+
+**Top 3**
+1. Death save button at 0 HP, shown on the TV.
+2. "Do it" skips the blocked step and does the rest.
+3. Tell every phone "Oswin is down!".
+
+### Oswin, the Wizard
+
+**Round 2, Oswin.** We lost: both heroes were down by round 3, then the DM ended the battle.
+
+**Bugs**
+1. Skeleton 4, three squares away with Bram between us, hit me with a shortsword for 8. The card said only "The DM gives advantage". I dropped from 8 to 0.
+2. On my turn I tapped a square ("Walk here: 3 squares"), then Burning Hands. The walk silently vanished, and distances came from my old square.
+3. The TV heading shows "Turn" and "Round"; "order" and the number are cut off.
+4. My miss said "Goblin 5 is unharmed". It was badly hurt.
+
+**Wanted to do**
+- Could: Shield (16 against 14, bounced off). Burning Hands on two skeletons and a goblin; the list named everyone who burned.
+- Could not: a death save. I rolled Constitution on my sheet instead, a natural 1, and nothing followed.
+- Could not: help Bram, or see a next step with everybody down.
+
+**Rules**
+- Right: two shared slots, Shield ending on my turn, the cone, friends burning, both dice shown.
+- Wrong: skipped turns at 0 HP instead of death saves. Melee reach was not enforced. No half cover from Bram.
+- Not seen: slowed sign, disadvantage button.
+
+**Fun: 8/10** (was 7). Shield, then running past Bram to burn three enemies, was the best turn so far. Being down was dull: two minutes with nothing to press.
+
+**Better:** slots force real choices; the map stayed still.
+**Worse:** long target lists squeeze the map.
+
+**Top 3 small changes**
+1. Give a downed hero one big "Death save" die each turn: three successes stable, three failures dead.
+2. Warn the DM when a melee attack is out of reach.
+3. Keep my chosen walk when I open a spell on my own turn.
+
+### TV watcher
+
+**Round 2, TV watcher: join screen to the end. Both heroes went down.**
+
+**Bugs**
+1. When Bram fell, the map suddenly shrank to about half size, in a corner. Labels became "D…" and "S 4". Unreadable at the biggest moment.
+2. "Turn order / Round 1" wraps and is cut to "Turn" and "Round". I never saw the round number.
+3. The turn order shows "Skelet… Badly hurt": which skeleton?
+4. Burning Hands: the skeletons' and goblin's saves appear under "Oswin", and the first two cards vanished in 2 seconds, before their result.
+5. The roll card sometimes covers the fighters.
+6. The ending says "Fallen: Goblin 5, Oswin, Bram", but not who won.
+
+**Understood**
+Nearly every attack got its ending. Red hits, "Second Wind", "Slip away", both advantage dice and "Oswin casts Shield: the blow bounces off!" were excellent.
+
+**Missed**
+- Were the heroes dying? I saw no death saves, just unexplained Strength and Constitution rolls from downed heroes.
+- I saw no slowed monster, so I can't judge that sign.
+
+**True to D&D?**
+Mostly. But twice "The DM gives advantage" came after a poor roll was already showing, without a reason. A total of 5 became 16; 10 became 17 and dropped Oswin. In 5e, advantage is decided before rolling. It looked like cheating.
+
+**Fun: 8/10, better than round 1 (7)**
+A goblin behind the wizard, Shield, Burning Hands, then two heroes down within 20 seconds: real tension! I was bored during two still monster turns of about 100 seconds, and again after both fell.
+
+**Top 3 changes**
+1. Keep the map large when heroes fall; label them "Bram, down".
+2. Show death saves as three hearts and three skulls.
+3. End with "The monsters win", and require a reason for DM advantage.
+
+### Improvements made
+
+- **Death saves:** at 0 HP you roll on your own turn with one big button. Three good ones and you live, three bad ones and you die, a 20 gets you up at once. The TV shows how it stands.
+- **First aid and Help:** Help next to a dying friend is a Medicine check of 10. Next to an enemy it gives a friend advantage.
+- **Everybody hears it:** all phones and the TV say when a hero falls.
+- **Half cover:** somebody in the line of fire gives +2 armor. The phone says so before you shoot.
+- **The end of a fight** can now be "The heroes fall", and the TV says it large.
+- **The DM can give advantage before the dice roll,** and pick a reason that the TV shows. Afterwards is still possible.
+- **Walking monsters:** the lit squares stay lit, and a tap on one walks there. The panel goes on to the next monster by itself.
+- **The phone:** "Do it" does what is still possible and says what is not. A square you picked is kept when you open a spell. Only targets in reach are listed.
+- **Fixed:** "The DM is deciding" could stay forever when the enemy slipped out of sight. The TV zoomed out when the last hero fell. The "Turn order" heading was cut off. An opportunity attack keeps its name when the DM gives advantage.
