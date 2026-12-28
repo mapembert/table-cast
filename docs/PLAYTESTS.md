@@ -703,3 +703,134 @@ Oswin down, Pip at 5 HP and alone, then two natural 20s in a row: I'd have jumpe
 - **The phone:** on your turn, and when you open a spell, the map shows every enemy that matters. "Defeated!" when your hit finishes someone. "Take the hit" is the gold button when Shield cannot help.
 - **The TV:** large words come one after the other, "is down!" is never lost, "Critical hit! Double dice: 13 damage" stays together, hidden heroes are named, "Stable" is green, and the ending says "Down, but alive".
 - **The DM:** "The heroes win!" appears when the last enemy falls. The card says why a hero has advantage, and saving throws say "if it fails". Shield is mentioned only when it can help.
+
+## Round 5
+
+Pip the Rogue again, with everything new for sneaking, and Tansy the Cleric. One player also closes and opens the phone page in the middle of the fight.
+One slip: Tansy's player saw a picture of the DM's screen once by accident, in round 2 of the fight, and says it changed no move.
+
+### Dungeon master
+
+**Round 5, DM. Fun: 9/10**
+
+Pip rolled Stealth 17 against 15 and ambushed a goblin. Later Tansy fell, Pip gave first aid, then won a duel with 2 HP left. Dice decided everything.
+
+**Bugs**
+- "All enemies are down: the heroes win!" appeared during Skeleton 2's own turn, at 13/13 HP. A closed door had just hidden it. One tap would have ended the fight.
+- Tapping a lit square with a dead goblin on it opened the goblin's panel. The skeleton walked there only after I tapped Move.
+- Tapping an open door beside the skeleton closed it, though I wanted to step into the doorway.
+
+**Wanted**
+- Could: Surprise attack. The enemies rolled 12 and 4; Pip went first.
+- Could: add a goblin mid-fight. It rolled its own initiative. "Show" brought a waiting skeleton in the same way.
+- Could: open a door with the goblin. Tansy shut it again, which was lovely play.
+- Not seen: a player leaving. The count stayed at 2 whenever I looked, and Players said "here" for both. I noticed no message.
+
+**Rules**
+- Right: hiding, Vex and Guiding Bolt gave advantage, each with its reason. Sneak Attack came once per turn, also with Tansy beside the target. Critical dice doubled. First aid worked.
+- Unclear: Sneak Attack without advantage gives no reason.
+
+**Since last time**
+Better: stealth finally pays off, and reasons are clear. Victory lists Tansy as "Down, but alive". Her calls to Pip were charming, but I found them only in the Log.
+
+**Top 3**
+1. Offer the win only when every monster in the turn order is at 0 HP, hidden or not.
+2. Let lit squares win over bodies and open doors when a monster walks.
+3. Show a fallen hero's calls on my screen.
+
+### Tansy, the Cleric
+
+**Round 5, Tansy (Cleric) with Pip. Four enemies dead; I went down in round 3, was stabilised, and watched until round 8.**
+
+**Bugs**
+1. Guiding Bolt on my turn: Skeleton 4 was listed "6 squares →", but not on my map. "On the map" said "Tap an enemy" with no enemy visible. Planning Healing Word: Pip was off the map too. Next turn it zoomed out correctly.
+2. I shut the north door. Skeleton 2 stayed visible on phone and TV, and planning Sacred Flame still listed it. (Not cast.)
+3. Pip's first aid: my phone said "You're out, but safe" and the TV list "Stable" while the TV card showed no result yet.
+
+**Wanted to do**
+- Could: Guiding Bolt (hit, 7), step behind a wall, Healing Word on Pip plus Mace in one turn, flank for Pip, shut a door on a skeleton.
+- Could not: act after round 2.
+- Not seen: whether Pip got advantage from my glow. The skeleton died while I waited.
+
+**Rules**
+- Right: bonus-action heal plus attack, shared slots, free door, death save.
+- Not tested: half cover, skeletons' bludgeoning weakness, two slot spells in one turn.
+
+**Fun: 7/10** (was 8). Best moment: heal Pip, run up, swing, slam the door; then Pip killed that goblin beside me. But I got two turns and one death save in eleven minutes.
+
+**Better:** the zoomed-out map with enemies is excellent. Calling out appears on the TV.
+**Worse:** being stable is still mostly watching. My down screen didn't say what hit me.
+
+**Top 3 small changes**
+1. Always zoom to include every listed target.
+2. Hide enemies behind shut doors.
+3. On the down screen, say who dropped me and for how much.
+
+### Pip, the Rogue
+
+**Round 5 (Pip the Rogue).** Victory: I killed all four enemies and ended on 2/10 HP, with Tansy stable beside me.
+
+**Bugs**
+1. After Tansy shut the north door, Skeleton 2 behind it stayed visible on my phone and the TV, and was listed "5 squares" away for Second blade. In an earlier round, a goblin vanished when I shut a door.
+2. With my big "moves" panel open, the lit hiding squares were partly off the bottom of the map. "Walk" gave me the full view.
+
+**Reload:** perfect. During Goblin 5's turn I was back as Pip at once: same HP, square and daggers.
+
+**Wanted to do**
+- Scout, sneak, strike first: yes! Stealth 17, "Surprise!", initiative 18, Sneak Attack for 9, then a Vex critical with Second blade. Goblin dead before it moved.
+- Get out: yes, behind a wall. Hiding again: planned, but I dropped it to help Tansy.
+- Teamwork: her Guiding Bolt made a skeleton glow, and I got a critical for 17. She healed me. I gave her first aid (12).
+- Shortbow, Disengage: not used.
+
+**Rules**
+Right: Stealth +7, Vex, Sneak Attack once a turn, second blade without the +3 damage, death save. Generous: I stayed hidden while walking four squares in the open. Keep it.
+
+**Fun: 10/10.** At 2 HP, alone against the last skeleton, I hit, got Vex, and finished it with a Second blade Sneak Attack. Tansy's "Avenge me!" while down made me laugh. Small minus: the skeleton's turn took over a minute.
+
+**Better:** everything a Rogue does. **Worse:** nothing.
+
+**Top 3**
+1. A shut door should hide who is behind it.
+2. Show "Hidden" as a word on my phone, as the TV does.
+3. When I look at Hide, move the map so all lit squares fit.
+
+### TV watcher
+
+**Round 5, TV watcher: join screen to "Victory!" (round 7).**
+
+**Bugs**
+1. The new critical line is cut off: "Critical hit! Double dice: …". The number, the best part, is missing. I saw it on both critical hits.
+2. "Skeleton 2 appears!" but it was nowhere on the map: it stood beyond the top edge. Skeleton 4 was also half outside the picture when battle began.
+3. After Tansy shut the door, Skeleton 2 stayed in the turn order. On its turn the TV showed it standing behind the closed door, in the dark. That gives away a hidden monster.
+4. "Tansy heals Pip for 5" doesn't name the spell.
+5. Tansy's name on the map stays dark red when stable, while the list is green.
+
+**Understood**
+Who, what and why, nearly always. "Hidden" under Pip's name works. "Surprise!", "Advantage: the target glows", "A door opens" and "Down, but alive: Tansy" are excellent. "Tansy is down!" was impossible to miss.
+
+**Missed**
+- "Vex, from the last hit" means nothing to a newcomer.
+- "Surprise!" doesn't say who is surprised.
+
+**True to D&D?**
+Yes: ambush from hiding, Sneak Attack, Guiding Bolt helping the next attacker, healing and attacking in one turn, death saves.
+
+**Fun: 9/10, as good as round 4, with better teamwork**
+Tansy's bolt made the skeleton glow, and Pip answered with a natural 20 for 17. Later Pip fought alone at 2 HP while Tansy shouted "Avenge me!" from the floor. I loved that! Boring: Tansy's second turn (about 110 seconds) and Skeleton 2's first (about 85).
+
+**Top 3 changes**
+1. Shorten it: "Critical hit! 17 damage".
+2. Move the camera to whatever "appears!", and hide it again behind closed doors.
+3. During long turns, show something: "Tansy is thinking…", or the last three events.
+
+### Improvements made
+
+- **"The heroes win!"** is offered only when every monster in the turn order is down, also those out of sight.
+- **A shut door hides** who is behind it, even a monster the DM had shown.
+- **Walking for the DM:** a tap on a lit square walks there, over a body or into an open doorway.
+- **Zoom:** when a spell or Hide is open, the phone moves the map until every target, or every hiding square, is in the picture.
+- **Two rules more:** one spell slot a turn, and skeletons take double damage from mace and flail.
+- **When you fall,** your phone says who did it and for how much. "Hidden" is a word on the phone too.
+- **The TV:** "Critical hit! 17 damage" fits, the camera keeps every enemy nearby in the picture, healing names the spell, a stable hero's name turns green. In a long turn it says who is thinking and what just happened.
+- **Plain words:** "the last hit opened its guard" instead of "Vex", and "Sneak Attack beside Tansy" when a friend makes it possible.
+- **The DM** sees a fallen hero's call on the screen, not only in the log.

@@ -89,7 +89,7 @@
   }
   function whyNot(a) {
     if (me.down) return 'You are down. Someone has to heal you first.';
-    if (left(a) === 0) return 'None left until you rest.';
+    if (left(a) === 0) return 'None left until you rest.'; if (mine() && a.slot && act.cast) return 'Only one spell from a slot each turn.'; const other = a.slot && (act.queue || {})[a.bonus ? 'use' : 'bonus']; if (other && (moveOf(other.key) || {}).slot) return 'Only one spell from a slot each turn, and you planned one.';
     if ((mine() || act.held) && spent(a)) return `You already used your ${a.bonus ? 'bonus action' : 'action'} this turn.`;
     if (rolling()) return 'Wait until everyone has rolled.'; if ((a.type === 'self' || a.type === 'help') && a.key !== 'hide' && !battle()) return 'This only helps in a fight.';
     if (a.key === 'hide') { if (is(me, 'hid')) return 'You are hidden already.'; if (act.noisy) return 'You made a noise. Try again in the fight.'; if (!planning() && !act.unseen) return (act.hideAt || []).length ? 'An enemy can see you here. The lit squares are out of sight: walk to one first.' : 'An enemy can see you here, and everywhere you can walk to.'; }
@@ -234,8 +234,8 @@
     if (me.down) {
       const v = me.saves || { ok: 0, bad: 0 }, pips = (n, k, w) => `<p class="pips ${k}"><b>${w}</b>${[1, 2, 3].map((i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}<span class="sr">${n} of 3</span></p>`;
       if (is(me, 'dead')) return `<div class="act"><h2>${esc(me.name)} has died</h2><p>Three failed death saves. The DM decides what happens now: a miracle, or a new hero.</p></div>`;
-      if (is(me, 'stable') || !battle()) return `<div class="act"><h2>You're out, but safe</h2><p>You are stable: no more death saves. Any healing brings you back.</p>${battle() ? act.cheered ? '<p class="soft">They heard you. Again next round.</p>' : `<h3>Call out to your friends</h3>${S.CHEERS.map((c, i) => btn('cheer', c, 'btn', i)).join('')}` : ''}</div>`;
-      return `<div class="act"><h2>${mine() ? 'Death save!' : "You're dying"}</h2>${pips(v.ok, 'good', 'Hanging on')}${pips(v.bad, 'poor', 'Slipping away')}${mine() ? btn('save', 'Roll the death save', 'gold big') : ''}<p class="soft">${mine() ? '10 or more is good. Three good ones and you live. A 20 gets you up at once.' : 'You roll a death save on your turn. A friend can heal you, or give first aid with Help.'}</p></div>`;
+      if (is(me, 'stable') || !battle()) return `<div class="act"><h2>You're out, but safe</h2>${fellBy ? `<p class="soft">${esc(fellBy)}.</p>` : ''}<p>You are stable: no more death saves. Any healing brings you back.</p>${battle() ? act.cheered ? '<p class="soft">They heard you. Again next round.</p>' : `<h3>Call out to your friends</h3>${S.CHEERS.map((c, i) => btn('cheer', c, 'btn', i)).join('')}` : ''}</div>`;
+      return `<div class="act"><h2>${mine() ? 'Death save!' : "You're dying"}</h2>${fellBy ? `<p class="soft">${esc(fellBy)}.</p>` : ''}${pips(v.ok, 'good', 'Hanging on')}${pips(v.bad, 'poor', 'Slipping away')}${mine() ? btn('save', 'Roll the death save', 'gold big') : ''}<p class="soft">${mine() ? '10 or more is good. Three good ones and you live. A 20 gets you up at once.' : 'You roll a death save on your turn. A friend can heal you, or give first aid with Help.'}</p></div>`;
     }
     if (rolling()) { const w = (s.need || []).map(nameOf); return `<div class="act"><h2>Turn order</h2>${orderList()}<p class="soft">${w.length ? `Still to roll: ${esc(w.join(', '))}` : 'Starting…'}</p></div>`; }
     if (aim === 'order' && battle()) return `<div class="act"><div class="head"><h2>Turn order</h2>${btn('back', 'Back')}</div>${orderList()}</div>`;
@@ -314,7 +314,13 @@
   }
   let waitN = 0; // the roll the DM still has to decide
   let guard = null; // an attack on me that I can answer with Shield
+  let fellBy = ''; // what dropped me
   let hurts = []; // what hit me since my last turn ended
+  // Once the page has its new shape: everything this move can reach, in the picture.
+  const showAll = () => [160, 420].forEach((ms) => setTimeout(() => safe(() => {
+    const a = aim && moveOf(aim); if (!a || !battle() || !B) return; if (a.key === 'hide') { if (!act.unseen) B.frame([id, ...(act.hideAt || [])]); return; } if (!a.range) return;
+    const l = targets(a).filter((x) => x.t !== me), can = l.filter((x) => !x.why); B.frame([id, ...(plan().move ? [plan().move] : []), ...(can.length ? can : l.slice(0, 1)).map((x) => x.t.id)]);
+  }), ms));
   let struck = null; // the last one I hit
   function onEv(e) {
     if (e.e === 'turn' && mine() && e.id !== id) hurts = [];
@@ -323,7 +329,7 @@
     if (e.e === 'roll' && e.target === id && e.dmg != null && e.by !== id) { const a = cls && cls.actions.find((x) => x.react); guard = a && e.ok && !e.crit && e.d20 != null && !/save/.test(e.label || '') && left(a) > 0 && act.canReact ? { n: e.n, text: `${e.name} would hit you: ${e.total} against armor ${act.ac + (e.cover ? 2 : 0)}, for ${e.dmg}.`, saves: e.total < act.ac + 5 + (e.cover ? 2 : 0) } : null; if (guard) { play('soon'); if (navigator.vibrate) safe(() => navigator.vibrate(150)); draw(); } }
     if (e.e === 'roll' && e.opp && e.target === id) toast(`${s ? nameOf(e.by) : 'Somebody'} strikes as you walk away: ${e.total} against armor ${act.ac ?? cls.ac}.`, false, 5000);
     if (e.e === 'settled' && waiting && e.n === waitN) { waiting = null; clearInterval(spinT); card('–', 'Decided', 'They slipped out of sight, so you cannot see how it ended.', 4000); }
-    if (e.e === 'heal' && e.target === id) hurts = [];
+    if (e.e === 'heal' && e.target === id) hurts = []; if (e.e === 'down' && e.id === id) fellBy = hurts[hurts.length - 1] || '';
     if (e.e === 'answer' && e.id === id) setTimeout(() => card(e.total, e.ok ? 'Success!' : 'Not this time', `${e.what}: ${e.ok ? 'it works. Listen to the DM.' : 'nothing comes of it.'}`, 6000), 1200);
     if (e.e === 'ask' && e.id === id) { tab = 'act'; aim = null; play('soon'); if (navigator.vibrate) safe(() => navigator.vibrate(150)); }
     if (e.e === 'save') { const who = e.id === id ? 'You' : nameOf(e.id), w = e.end === 'up' ? `${who} rolled a 20: back up with 1 hit point!` : e.end === 'stable' ? `${who} ${who === 'You' ? 'are' : 'is'} safe now.` : e.end === 'dead' ? `${who} ${who === 'You' ? 'have' : 'has'} died.` : ''; if (w) setTimeout(() => toast(w, false, 5000), 1200); }
@@ -336,7 +342,7 @@
       const sum = e.d20 == null ? '' : `${e.d20} ${e.mod < 0 ? '−' : '+'} ${Math.abs(e.mod || 0)} = ${e.total}`;
       if (e.target && e.dmg != null) { waiting = e.target; waitN = e.n; roll(e.total ?? null, (e.again ? `The DM ${e.again === 'plain' ? 'takes that back' : `gives ${e.again === 'adv' ? 'advantage' : 'disadvantage'}`}: ` : '') + (e.opp ? 'Free strike! ' : '') + (e.crit ? 'Critical! ' : '') + (e.label || 'Attack'), `${sum ? sum + '. ' : ''}${e.dice && e.dice.length > 1 && (e.dis || e.adv) ? `Dice ${e.dice.join(' and ')}, ${e.adv ? 'advantage' : 'disadvantage'}${e.why ? ': ' + e.why : ''}. ` : ''}${e.sneak ? `Sneak Attack: ${e.sneak} more damage. ` : ''}${e.cover ? `Half cover behind ${e.cover}, +2 armor. ` : ''}${e.save ? (e.ok ? `It fails to save: ${e.dmg}.` : 'It looks like a save.') : `Looks like a ${e.ok ? `hit for ${e.dmg}` : 'miss'}.`} The DM decides.`, e.opp ? 12000 : 7000); } else roll(e.total, e.label || 'Roll', sum && e.mod ? sum : `You rolled ${e.total}.`);
     } else if (e.e === 'init' && e.id === id) roll(e.roll, 'Initiative', `You rolled ${e.roll}. Highest goes first.`);
-    else if ((e.e === 'hit' || e.e === 'miss') && e.by === id) { waiting = null; clearInterval(spinT); card(e.e === 'hit' ? e.dmg : '–', e.graze ? 'Missed, but grazed' : e.e === 'hit' ? (e.half ? 'Saved, half damage' : 'Hit!') : e.save ? 'Saved' : 'Missed', e.e === 'hit' ? `${e.dmg} damage to ${s ? nameOf(e.target) : 'it'}${e.half ? ', half of it' : ''}.${e.slow ? ' It is slowed: 2 squares less.' : ''}` : e.save ? `${s ? nameOf(e.target) : 'It'} saves: no damage.` : `The attack misses ${s ? nameOf(e.target) : 'it'}.`, 3000); }
+    else if ((e.e === 'hit' || e.e === 'miss') && e.by === id) { waiting = null; clearInterval(spinT); card(e.e === 'hit' ? e.dmg : '–', e.graze ? 'Missed, but grazed' : e.e === 'hit' ? (e.half ? 'Saved, half damage' : 'Hit!') : e.save ? 'Saved' : 'Missed', e.e === 'hit' ? `${e.dmg} damage to ${s ? nameOf(e.target) : 'it'}${e.half ? ', half of it' : e.weak ? ', doubled: a weak spot' : ''}.${e.slow ? ' It is slowed: 2 squares less.' : ''}` : e.save ? `${s ? nameOf(e.target) : 'It'} saves: no damage.` : `The attack misses ${s ? nameOf(e.target) : 'it'}.`, 3000); }
     else if (e.e === 'hit' && e.target === id && hurts.push(e.by && s ? `${nameOf(e.by)} hit you for ${e.dmg}` : `You lost ${e.dmg} HP`)) toast(e.by && s ? `${nameOf(e.by)} hits you: ${e.dmg} damage.` : `The DM takes ${e.dmg} HP from you.`);
     else if (e.e === 'miss' && e.target === id) toast(`${e.by && s ? nameOf(e.by) : 'Something'} misses you.`);
     else if (e.e === 'heal' && waiting && e.target === id) toast(`${e.label || 'Healed'}: you get ${e.n} HP back.`, false, 5000);
@@ -406,8 +412,8 @@
   let holdSure = 0, still = 0; // still: the page has just changed by itself, so a tap was meant for what was there before
   const DO = {
     top() { tab = 'act'; aim = null; big = false; }, tab(v) { tab = v; aim = null; big = false; if (v === 'act') room4map(); sel = null; $('right').scrollTop = 0; }, order() { tab = 'act'; aim = aim === 'order' ? null : 'order'; big = false; },
-    aim(v) { if (sel && mine() && moveOf(v) && moveOf(v).range) { setPlan({ move: sel }); act.queue = { ...(act.queue || {}), move: sel }; sel = null; } aim = v; const l = battle() && moveOf(v) && moveOf(v).range ? targets(moveOf(v)) : []; if (l.length && B) safe(() => B.frame([id, ...(l.some((x) => !x.why && x.t !== me) ? l.filter((x) => !x.why) : l.slice(0, 1)).map((x) => x.t.id)])); sel = null; big = false; $('right').scrollTop = 0; }, back() { aim = null; big = false; }, small() { big = false; sel = null; }, use(v) { use(aim, v); }, uncard,
-    map() { if (!aim && (me.down || !steps())) return toast('You have no steps left this turn.', true); if (noBoard) return toast('The map could not load.', true); if (SIDE.matches) { aim = null; safe(() => B.focus(id)); return toast('Tap a lit square on the map.'); } big = true; follow(60); },
+    aim(v) { if (sel && mine() && moveOf(v) && moveOf(v).range) { setPlan({ move: sel }); act.queue = { ...(act.queue || {}), move: sel }; sel = null; } aim = v; showAll(); sel = null; big = false; $('right').scrollTop = 0; }, back() { aim = null; big = false; }, small() { big = false; sel = null; }, use(v) { use(aim, v); }, uncard,
+    map() { if (!aim && (me.down || !steps())) return toast('You have no steps left this turn.', true); if (noBoard) return toast('The map could not load.', true); if (SIDE.matches) { aim = null; safe(() => B.focus(id)); return toast('Tap a lit square on the map.'); } big = true; if (aim) showAll(); else follow(60); },
     walk() { if (sel) goTo(...sel); }, unsel() { sel = null; }, go() { goPlan = plan(); ask({ a: 'go' }); }, unplan() { ask({ a: 'queue', move: null, use: null }); }, nobonus() { setPlan({ bonus: null }); }, rescue(v) { const [k, t] = v.split(':'); sel = null; use(k, t); }, center() { if (B) safe(() => B.center(id)); }, nomove() { setPlan({ move: null }); }, nouse() { setPlan({ use: null }); },
     door(v) { door(...xy(v)); }, end() { if (!act.acted && !sure) { sure = setTimeout(() => { sure = 0; draw(); }, 3500); return; } clearTimeout(sure); sure = 0; if (act.queue) drop({ move: null, use: null }); ask({ a: 'end' }); }, hold() { clearTimeout(sure); sure = 0; if (!holdSure) { holdSure = setTimeout(() => { holdSure = 0; draw(); }, 3500); toast('Hold: do the rest of your turn after everybody else.'); return; } clearTimeout(holdSure); holdSure = 0; if (ask({ a: 'hold' })) toast('Holding. You act again at the bottom of the list.'); },
     init() { ask({ a: 'init' }); }, shield() { if (guard) ask({ a: 'react', roll: guard.n }); guard = null; }, noshield() { guard = null; }, save() { ask({ a: 'save' }); }, cheer(v) { ask({ a: 'cheer', n: +v }); act.cheered = true; draw(); }, stat(v) { ask({ a: 'roll', stat: v }); }, skill(v) { ask({ a: 'roll', skill: v }); }, dice(v) { ask({ a: 'dice', d: v }); },

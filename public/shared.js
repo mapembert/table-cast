@@ -82,13 +82,13 @@
       },
     },
 
-    // Left out for now: Nimble Escape and extra damage with advantage (goblin), weak to bludgeoning (skeleton).
+    // Left out for now: Nimble Escape and extra damage with advantage (goblin).
     MONSTERS: {
       goblin: { name: 'Goblin', hp: 10, ac: 15, speed: 6, dex: 15, actions: [
         act('scimitar', 'Scimitar', 'melee', 1, { hit: 4, dmg: '1d6+2', dmgType: 'slashing', fx: 'slash', text: 'A curved blade.' }),
         act('shortbow', 'Shortbow', 'ranged', 16, { hit: 4, dmg: '1d6+2', dmgType: 'piercing', fx: 'arrow', text: 'Up to 80 feet.' }),
         act('disengage', 'Slip away', 'self', 0, { bonus: true, fx: 'guard', text: 'Nimble Escape: a bonus action, and nobody can strike it as it walks away.' })] },
-      skeleton: { name: 'Skeleton', hp: 13, ac: 14, speed: 6, dex: 16, actions: [
+      skeleton: { name: 'Skeleton', weak: 'bludgeoning', hp: 13, ac: 14, speed: 6, dex: 16, actions: [
         act('shortsword', 'Shortsword', 'melee', 1, { hit: 5, dmg: '1d6+3', dmgType: 'piercing', fx: 'stab', text: 'A rusty stab.' }),
         act('shortbow', 'Shortbow', 'ranged', 16, { hit: 5, dmg: '1d6+3', dmgType: 'piercing', fx: 'arrow', text: 'Up to 80 feet.' })] },
       ogre: { name: 'Ogre', hp: 68, ac: 11, speed: 8, dex: 8, actions: [

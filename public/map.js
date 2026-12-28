@@ -7,7 +7,7 @@
 //   b.event(ev)     Shows move, hit, miss, heal, down, spawn, gone, door and undo. Send the event first, then the state it led to.
 //   b.reach(cells)  Squares to walk to, [[x,y]...] or null.   b.path(cells)  A planned walk.   b.mark(ids)  Targets to pick from.
 //   b.focus(id)     Move the view to a token. On a TV null means: follow the action again.
-//   b.frame(ids)    Move the view so that these tokens are all in it.
+//   b.frame(ids)    Move the view so that these tokens, or squares [x, y], are all in it.
 //   b.fit()         Show the whole map (TV: follow the action).
 //   b.where(id)     Where a token is in the picture, [0..1, 0..1], or null.   b.zoom(1.3)  For + and - buttons.   b.destroy()
 // mode tv: the camera follows the heroes, no touch. hero: starts close to `me`, drag and pinch. dm: starts with the whole map, drag and pinch,
@@ -86,7 +86,7 @@
       if (!map || !W) return; if (follow) return center(follow, ms);
       const list = [...toks.values()].filter((t) => !t.gone && (!t.last.down || t.last.side === 'hero')), heroes = list.filter((t) => t.last.side === 'hero');
       if (!heroes.length) return look({ x: map.w / 2, y: map.h / 2, z: whole() }, ms);
-      const near = (t) => heroes.some((h) => Math.max(Math.abs(h.fx - t.fx), Math.abs(h.fy - t.fy)) <= 3), on = list.filter((t) => t.last.side === 'hero' || t.id === st.turn || near(t));
+      const near = (t) => heroes.some((h) => Math.max(Math.abs(h.fx - t.fx), Math.abs(h.fy - t.fy)) <= (st.phase === 'battle' ? 7 : 3)), on = list.filter((t) => t.last.side === 'hero' || t.id === st.turn || near(t));
       const x0 = Math.min(...on.map((t) => t.fx)), x1 = Math.max(...on.map((t) => t.fx)) + 1, y0 = Math.min(...on.map((t) => t.fy)), y1 = Math.max(...on.map((t) => t.fy)) + 1.6; // room for the names
       const most15 = Math.floor(Math.max(W / 15, H / 10)), z = clamp(Math.floor(Math.min(W / (x1 - x0 + 3), H / (y1 - y0 + 3.4))), whole(), Math.min(most(), most15)), c = aim();
       const l = c.x - W / c.z / 2, r = c.x + W / c.z / 2, t = c.y - H / c.z / 2, b = c.y + H / c.z / 2, e = 1; // the edge of the map itself is fine
@@ -285,7 +285,7 @@
       if (z >= 20 * dpr || on) {
         g.font = `700 ${px}px ${FONT}`; let name = d.hidden ? `${d.name} (hidden)` : String(d.name || ''); const pad = px * 0.36;
         if (g.measureText(name).width + pad * 2 > room) { const num = /^(.*\S) (\d+)$/.exec(name), end = num ? ' ' + num[2] : '…', a = [...(num ? num[1] : name)]; while (a.length > 1 && g.measureText(a.join('') + end).width + pad * 2 > room) a.pop(); name = a.join('') + end; } // the number stays: Gob 3
-        const w = g.measureText(name).width + pad * 2, h = px * 1.32, mid = o.x + z / 2 - w / 2, x = o.x + z * 0.5 > 0 && o.x + z * 0.5 < W ? clamp(mid, 2, Math.max(2, W - w - 2)) : mid, y = o.y + z * 1.02 - h * 0.5; round(g, x, y, w, h, hero ? h / 2 : h * 0.18); g.fillStyle = on ? '#fff' : d.down ? '#7a2015' : 'rgba(13,14,19,.9)'; g.fill(); g.lineWidth = Math.max(1.5, px * 0.11); g.strokeStyle = hero ? hexOf(d.color) : '#e0533d'; g.stroke();
+        const w = g.measureText(name).width + pad * 2, h = px * 1.32, mid = o.x + z / 2 - w / 2, x = o.x + z * 0.5 > 0 && o.x + z * 0.5 < W ? clamp(mid, 2, Math.max(2, W - w - 2)) : mid, y = o.y + z * 1.02 - h * 0.5; round(g, x, y, w, h, hero ? h / 2 : h * 0.18); g.fillStyle = on ? '#fff' : d.down ? ((d.tags || []).includes('stable') ? '#235639' : '#7a2015') : 'rgba(13,14,19,.9)'; g.fill(); g.lineWidth = Math.max(1.5, px * 0.11); g.strokeStyle = hero ? hexOf(d.color) : '#e0533d'; g.stroke();
         g.fillStyle = on ? '#14161c' : hero ? '#fff' : '#ffd9d2'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, x + w / 2, y + h * 0.53);
       }
       if (d.hurt > 0 && !d.down) { // heroes: the real part that is left. monsters: thirds, that is all a player may know
@@ -341,7 +341,7 @@
       state, event, zoom,
       reach(c) { reach = c && c.length ? c : null; draw(); }, path(c) { path = c && c.length ? c : null; draw(); }, mark(ids) { marks = ids && ids.length ? new Set(ids) : null; draw(); },
       focus(id) { follow = id == null ? null : id; grabbed = false; if (!placed) return; if (tv) auto(); else { if (id != null) center(id); follow = null; } },
-      frame(ids) { const l = ids.map((k) => toks.get(k)).filter(Boolean); if (!l.length || !placed || tv) return; const xs = l.map((t) => t.fx), ys = l.map((t) => t.fy), a = Math.min(...xs), b = Math.max(...xs) + 1, c = Math.min(...ys), d = Math.max(...ys) + 1, v = aim(), w2 = W / v.z / 2, h2 = H / v.z / 2; if (a >= v.x - w2 && b <= v.x + w2 && c >= v.y - h2 && d <= v.y + h2) return false; look({ x: (a + b) / 2, y: (c + d) / 2, z: Math.floor(Math.min(aim().z, W / (b - a + 1.6), H / (d - c + 1.6))) }, 450); return true; },
+      frame(ids) { const l = ids.map((k) => (Array.isArray(k) ? { fx: k[0], fy: k[1] } : toks.get(k))).filter(Boolean); if (!l.length || !placed || tv) return; const xs = l.map((t) => t.fx), ys = l.map((t) => t.fy), a = Math.min(...xs), b = Math.max(...xs) + 1, c = Math.min(...ys), d = Math.max(...ys) + 1, v = aim(), w2 = W / v.z / 2, h2 = H / v.z / 2; if (a >= v.x - w2 && b <= v.x + w2 && c >= v.y - h2 && d <= v.y + h2) return false; look({ x: (a + b) / 2, y: (c + d) / 2, z: Math.floor(Math.min(aim().z, W / (b - a + 1.6), H / (d - c + 1.6))) }, 450); return true; },
       fit() { size(); follow = null; if (!placed) return; if (tv) auto(); else look({ x: map.w / 2, y: map.h / 2, z: whole() }, 300); },
       where(id) { const t = toks.get(id), c = aim(); return t && placed ? [((t.fx + 0.5 - c.x) * c.z + W / 2) / W, ((t.fy + 0.5 - c.y) * c.z + H / 2) / H] : null; },
       destroy() { dead = true; if (raf) cancelAnimationFrame(raf); clearTimeout(zoomT); clearTimeout(beat); if (ro) ro.disconnect(); removeEventListener('resize', size); for (const [n, f] of events) canvas.removeEventListener(n, f); canvas.removeEventListener('wheel', wheel); toks.clear(); sprites.clear(); if (still) still.c.width = still.c.height = 0; still = null; },

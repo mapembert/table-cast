@@ -101,7 +101,7 @@ const TESTS = [
       assert(c.actions.length >= 3 && c.actions.length <= 11); c.actions.forEach(check); assert.equal(new Set(c.actions.map((a) => a.key)).size, c.actions.length);
       assert(c.skills.every((s) => S.SKILLS[s])); assert(c.bag.every((b) => b.name && b.n > 0)); assert.equal(c.hp, { Fighter: 10, Rogue: 8, Wizard: 6, Cleric: 8 }[c.name] + S.MOD(c.abilities.con));
     }
-    for (const m of Object.values(S.MONSTERS)) { assert.deepEqual(Object.keys(m).sort(), ['name', 'hp', 'ac', 'speed', 'dex', 'actions'].sort()); m.actions.forEach(check); }
+    for (const m of Object.values(S.MONSTERS)) { assert.deepEqual(Object.keys(m).filter((k) => k !== 'weak').sort(), ['name', 'hp', 'ac', 'speed', 'dex', 'actions'].sort()); m.actions.forEach(check); }
     assert.deepEqual([S.MOD(8), S.MOD(10), S.MOD(17), S.FEET, S.COLORS.length], [-1, 0, 3, 5, 6]); assert(S.COLORS.every((c) => c.name && /^#[0-9a-f]{6}$/.test(c.hex))); assert.match(S.CREDIT, /creativecommons\.org\/licenses\/by\/4\.0\/legalcode\.$/);
     const w = vm.createContext({}); vm.runInContext(fs.readFileSync(path.join(__dirname, 'public', 'shared.js'), 'utf8'), w); assert.equal(vm.runInContext('S.CREDIT', w), S.CREDIT, 'works in a browser too');
   }],
