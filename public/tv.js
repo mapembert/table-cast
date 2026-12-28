@@ -134,9 +134,9 @@
   let feedT = 0; // one short line under the map: what just happened
   function feed(text, color, ms = 7000) { const f = view === 'game' && $('.feed', el); if (!f || !text) return; fedAt = now(); if (!recap) { past.push(text); if (past.length > 3) past.shift(); } setText(f, text); f.style.setProperty('--c', color || '#c9ccd6'); f.classList.add('up'); if (!calm() && f.animate) f.animate([{ transform: 'translateY(50%)', opacity: 0 }, { transform: 'none', opacity: 1 }], 250); clearTimeout(feedT); feedT = later(() => f.classList.remove('up'), ms); }
   // Large words, one after the other. A card that has said its say makes room.
-  const words = []; let wordAt = 0;
+  const words = []; let wordAt = 0, wordN = 0;
   function splash(text, ms = 1700) { words.push([text, ms]); if (now() >= wordAt) nextWord(); }
-  function nextWord() { const s = view === 'game' && $('.splash', el), w = words.shift(); if (!s || !w) { words.length = 0; return; } wordAt = now() + w[1] + 200; if (card && (card.done || !card.r.target)) hide(0); setText(s, w[0]); s.classList.add('up'); later(() => { s.classList.remove('up'); later(nextWord, 200); }, w[1]); }
+  function nextWord() { const s = view === 'game' && $('.splash', el), w = words.shift(); if (!s || !w) { words.length = 0; return; } wordAt = now() + w[1] + 200; if (card && (card.done || !card.r.target)) hide(0); setText(s, w[0]); s.classList.add('up'); const k = ++wordN; later(() => { if (k !== wordN) return; s.classList.remove('up'); later(nextWord, 200); }, w[1]); }
 
   // ---- the big dice. An attack stays until the DM has decided. The suggestion (ok) is for the DM and is not shown. ----
   let card = null, cards = [];
@@ -167,7 +167,8 @@
     door(ev) { play('door'); const w = tok(ev.by); feed(w ? `${w.name} ${ev.open ? 'opens' : 'shuts'} a door` : ev.open ? 'A door opens' : 'A door shuts', w ? tint(w) : null, 9000); },
     battle(ev) { play('battle'); splash(ev.surprise ? 'Enemies surprised!' : 'Battle!'); feed(ev.surprise ? 'The enemies are caught off guard' : 'Everyone rolls for initiative', '#ffd35c'); },
     cheer(ev, t) { if (t) { play('soon'); feed(`${t.name}: “${ev.text}”`, tint(t), 9000); } },
-    peace(ev) { play('peace'); cards = []; if (card) hide(0); splash(ev.why === 'won' ? 'Victory!' : ev.why === 'lost' ? 'The heroes fall' : ev.why === 'flee' ? 'The enemies flee!' : 'The battle is over', 4500); const up = st ? st.tokens.filter((t) => t.side === 'hero' && !t.down).map((t) => `${t.name} ${t.hp}/${t.max}`) : []; feed([ev.fell && ev.fell.length && `Fallen: ${ev.fell.join(', ')}`, ev.out && ev.out.length && `Down, but alive: ${ev.out.join(', ')}`, ev.fled && ev.fled.length && `Fled: ${ev.fled.join(', ')}`, up.length && `Standing: ${up.join(', ')}`].filter(Boolean).join('. '), '#ffd35c', 14000); },
+    peace(ev) { play('peace'); words.length = 0; wordAt = 0; // the end does not wait
+      cards = []; if (card) hide(0); splash(ev.why === 'won' ? 'Victory!' : ev.why === 'lost' ? 'The heroes fall' : ev.why === 'flee' ? 'The enemies flee!' : 'The battle is over', 4500); const up = st ? st.tokens.filter((t) => t.side === 'hero' && !t.down).map((t) => `${t.name} ${t.hp}/${t.max}`) : []; feed([ev.fell && ev.fell.length && `Fallen: ${ev.fell.join(', ')}`, ev.out && ev.out.length && `Down, but alive: ${ev.out.join(', ')}`, ev.fled && ev.fled.length && `Fled: ${ev.fled.join(', ')}`, up.length && `Standing: ${up.join(', ')}`].filter(Boolean).join('. '), '#ffd35c', 14000); },
     ask(ev, t) { if (t) feed(`The DM asks ${ev.all ? 'everybody' : t.name}: ${ev.what}`, '#ffd35c', 12000); },
     answer(ev, t) { if (t) later(() => feed(`${t.name}, ${ev.what} ${ev.total}: ${ev.ok ? 'success!' : 'not this time'}`, ev.ok ? '#8ff0ae' : '#c9ccd6', 9000), 1300); },
     settled(ev) { result(ev.n, 'Out of sight', false); },
