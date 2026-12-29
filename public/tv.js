@@ -16,8 +16,8 @@
   const tune = () => { if (awake) snd('music', music && view === 'game' && st ? (st.phase === 'battle' ? 'battle' : 'explore') : null); };
   function unlock() { if (awake) return; awake = true; document.body.classList.add('awake'); snd('unlock'); tune(); if (!DEMO) NET.awake(); }
 
-  const HOUSE = '<svg class="home" viewBox="0 0 24 24" style="width:1.2em;height:1.2em;vertical-align:-.22em;margin-right:.35em;pointer-events:none" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M6 9.5V20h12V9.5M10 20v-6h4v6"/></svg>', goHome = () => { if (!DEMO) location.href = './?home'; }; // this TV keeps its game: /tv comes back to it
-  const bar = make('bar', '<button data-b="show"></button><button data-b="sound"></button><button data-b="music"></button><button data-b="stop">Stop watching</button><button data-b="home">' + HOUSE + 'Home</button>');
+  const HOUSE = '<svg class="home" viewBox="0 0 24 24" style="width:1.2em;height:1.2em;vertical-align:-.22em;margin-right:.35em;pointer-events:none" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M6 9.5V20h12V9.5M10 20v-6h4v6"/></svg>', goHome = () => { if (!DEMO) location.href = './?home'; }; // /tv comes back to this game; the home page's button (/tv?pick) asks first
+  const bar = make('bar', '<button data-b="show"></button><button data-b="sound"></button><button data-b="music"></button><button data-b="stop">Change game</button><button data-b="home">' + HOUSE + 'Home</button>');
   const drawBar = () => { setText(bar.children[0], view === 'game' ? 'Show the code' : 'Show the map'); bar.children[0].hidden = !st; setText(bar.children[1], sound ? 'Sound is on' : 'Sound is off'); setText(bar.children[2], music ? 'Music is on' : 'Music is off'); };
   bar.onclick = (e) => {
     const k = e.target.dataset.b; if (!k) return;
@@ -60,9 +60,13 @@
   }
   function party(box) { for (const [k, c] of Object.entries(S.CLASSES)) { const f = make('face'); face(f, k, Object.keys(S.CLASSES).indexOf(k), c.name); box.append(f); } }
 
+  // The game this TV showed last: one press goes back to it, but coming from the home page the choice is always there.
+  const LAST = 'tc.tv.last', last = (v) => { if (DEMO) return ''; try { if (v !== undefined) { if (v) localStorage.setItem(LAST, v); else localStorage.removeItem(LAST); } const c = localStorage.getItem(LAST) || ''; return /^\d{4}$/.test(c) ? c : ''; } catch { return ''; } };
   function begin(msg) {
     st = room = null; code = ''; begun = false; show = null; if (!DEMO) history.replaceState(null, '', location.pathname);
-    screen('begin', '<div class="row faces"></div><h1>Table Cast</h1><p class="note" role="status"></p><button data-first data-host>Start a new game</button><button data-code>I have a code</button><button data-home>' + HOUSE + 'Home</button>');
+    const old = last(); screen('begin', `<div class="row faces"></div><h1>Table Cast</h1><p class="note" role="status"></p>${old ? `<button data-first data-last>Keep showing game ${old}</button><button data-code>Show another game</button><button data-host>Start a new game</button>` : '<button data-first data-host>Start a new game</button><button data-code>Show a game that is on</button>'}<button data-home>${HOUSE}Home</button>`);
+    el.classList.toggle('full', !!old);
+    if (old) $('[data-last]', el).onclick = () => { play('tap'); ask({ t: 'watch', code: old }); };
     party($('.faces', el)); setText($('.note', el), msg || 'The map goes on this TV. Everyone plays on a phone or tablet.');
     $('[data-host]', el).onclick = () => { play('tap'); ask({ t: 'host', as: 'tv' }); }; $('[data-code]', el).onclick = () => { play('tap'); pad(); }; $('[data-home]', el).onclick = goHome; first();
   }
@@ -91,19 +95,29 @@
 
   // ---- the game ----
   const tok = (id) => (st && st.tokens.find((t) => t.id === id)) || null, nameOf = (id) => { const t = tok(id); return t ? t.name : ''; };
+  // Real inches: this TV remembers how many of its own pixels make one. The DM measures a shape with a ruler (TV Control).
+  const ppi = () => { try { const v = +localStorage.getItem('tc.ppi'); return v > 5 && v < 2000 ? v : 0; } catch { return ppi.v || 0; } };
+  let rulerN = 0;
+  function measure(m) {
+    let box = $('.ruler'); if (!m) { if (box) box.remove(); rulerN = 0; return; } const px = Math.floor(Math.min(innerWidth, innerHeight) * 0.86 / m.n);
+    if (m.inches) { ppi.v = px * m.n / m.inches * (devicePixelRatio || 1); try { localStorage.setItem('tc.ppi', ppi.v); } catch { /* until this page closes */ } return; }
+    if (box && rulerN === m.n) return; if (box) box.remove(); rulerN = m.n; box = make('ruler', `<div style="width:${px * m.n}px;height:${px * m.n}px;background-size:${px}px ${px}px"></div><p>Measure one side: the edge of the yellow shape</p>`); document.body.append(box);
+  }
+  let toldScale = false;
   function game() {
     if (view !== 'game') {
       screen('game', '<main><header><div class="face"></div><div class="who"><h1></h1><p></p></div></header><div class="map"><canvas></canvas><div class="splash"></div><p class="feed" role="status"></p></div></main><aside><h2><span></span><b></b></h2><div class="list"></div><p class="more"></p><p class="at"></p></aside>');
       if (typeof BOARD !== 'undefined') try { board = BOARD.create($('canvas', el), { mode: 'tv' }); } catch (e) { console.error(e); }
     }
-    if (board) board.state(st); head(); list();
+    const { party: people, title, look, fog } = { party: true, title: true, look: 'heroes', fog: true, ...(room && room.screen) }, { scale, at, turn, ring, words, flat, spin } = (room && room.screen) || {}, inch = ppi() / (devicePixelRatio || 1); el.classList.toggle('noparty', !people); el.classList.toggle('notitle', !title); // the DM chooses
+    if (board) { board.show({ look, fog, ring: (ring ?? 40) / 100, words: words !== false, flat: flat ?? !!scale, spin: spin ?? 1, turn: turn || 0, ...(scale && inch ? { scale: scale * inch, at } : {}) }); board.state(st); } head(); list();
   }
   function head() {
     const fight = st.phase === 'battle', t = fight ? tok(st.turn) : null, n = fight ? tok(st.next) : null, need = (st.need || []).map(nameOf).filter(Boolean), h = $('header', el), f = $('.face', h), map = typeof MAPS !== 'undefined' && MAPS[st.map];
     f.hidden = !t; if (t) face(f, t.kind, t.side === 'hero' ? t.color : null, t.name); h.classList.toggle('foe', !!t && t.side !== 'hero'); h.classList.toggle('now', !!t);
-    const title = !fight ? 'Exploring' : t ? (/s$/i.test(t.name) ? `${t.name}' turn` : `${t.name}'s turn`) : need.length ? 'Roll initiative!' : 'Battle';
+    const up = st.tokens.filter((t) => t.side === 'hero' && !t.down), all = !fight && st.mode === 'together', still = !fight && st.mode === 'freeze', title = all || (!fight && st.mode === 'steps') ? 'What do you do?' : !fight ? 'Exploring' : t ? (/s$/i.test(t.name) ? `${t.name}' turn` : `${t.name}'s turn`) : need.length ? 'Roll initiative!' : 'Battle';
     if ($('h1', h).textContent !== title) { setText($('h1', h), title); if (!calm() && h.animate) h.animate([{ transform: 'scale(.97)', opacity: 0.3 }, { transform: 'none', opacity: 1 }], 350); }
-    setText($('p', h), !fight ? (map ? map.name : '') : need.length ? `Waiting for ${need.length > 2 ? `${need.length} players` : need.join(' and ')}` : n && n !== t ? `Next: ${n.name}` : '');
+    setText($('p', h), all ? `${up.filter((t) => t.intent && t.intent.ready).length} of ${up.length} ready` : still ? 'Nobody moves right now' : !fight ? (map ? map.name : '') : need.length ? `Waiting for ${need.length > 2 ? `${need.length} players` : need.join(' and ')}` : n && n !== t ? `Next: ${n.name}` : '');
   }
   // A death save counts on the list only when its die has stopped.
   const pipsOf = new Map();
@@ -123,7 +137,7 @@
       let r = box.children[i]; if (!r) { r = make('unit', '<div class="face"></div><div class="mid"><b></b><small></small><i class="hp"><i></i></i></div><span></span>'); box.append(r); }
       const hero = t.side === 'hero', o = fight && (st.order || []).find((x) => x.id === t.id), left = hero && t.max ? Math.max(0, Math.min(1, t.hp / t.max)) : 1;
       r.className = `unit ${hero ? 'pal' : 'foe'}${t.down ? ' down' : ''}${fight && t.id === st.turn ? ' on' : ''}${fight && t.id === st.next && t.id !== st.turn ? ' next' : ''}${away.has(t.id) ? ' off' : ''}`; r.style.setProperty('--c', hero ? hexOf(t.color) : '#e0533d');
-      face(r.firstChild, t.kind, hero ? t.color : null, t.name); setText($('.mid > b', r), t.name); $('.hp', r).hidden = !hero; r.classList.toggle('safe', (t.tags || []).includes('stable')); setText($('.mid small', r), hero ? ((t.tags || []).includes('hid') ? 'Hidden' : '') : [WOUND[t.hurt], (t.tags || []).includes('slow') && 'Slowed'].filter(Boolean).join(', ')); const f = $('.hp i', r); f.style.width = left * 100 + '%'; f.className = left > 0.5 ? '' : left > 0.26 ? 'mid2' : 'low';
+      face(r.firstChild, t.kind, hero ? t.color : null, t.name); setText($('.mid > b', r), t.name); $('.hp', r).hidden = !hero; r.classList.toggle('safe', (t.tags || []).includes('stable')); setText($('.mid small', r), hero ? (!fight && st.mode === 'together' && !t.down ? (t.intent && t.intent.ready ? '✓ ' : '') + ((t.intent && t.intent.say) || (t.intent && t.intent.ready ? 'Ready' : 'Deciding')) : fight && t.out && !t.down ? 'Not in this fight' : fight && t.sent ? 'Has a plan' : (t.tags || []).includes('hid') ? 'Hidden' : '') : [WOUND[t.hurt], (t.tags || []).includes('slow') && 'Slowed'].filter(Boolean).join(', ')); const f = $('.hp i', r); f.style.width = left * 100 + '%'; f.className = left > 0.5 ? '' : left > 0.26 ? 'mid2' : 'low';
       setText(r.lastChild, hero ? (fight && !o && (st.need || []).includes(t.id) ? 'Roll!' : t.down ? ((t.tags || []).includes('dead') ? 'Dead' : (t.tags || []).includes('stable') ? 'Stable' : `Dying ${pips(t)}`.trim()) : t.max ? `${t.hp}/${t.max}` : '') : '');
     });
     setText($('.more', el), more ? `and ${more} more` : ''); setText($('.at', el), code ? `Join: ${plain()}, code ${code}` : '');
@@ -171,19 +185,25 @@
       cards = []; if (card) hide(0); splash(ev.why === 'won' ? 'Victory!' : ev.why === 'lost' ? 'The heroes fall' : ev.why === 'flee' ? 'The enemies flee!' : 'The battle is over', 4500); const up = st ? st.tokens.filter((t) => t.side === 'hero' && !t.down).map((t) => `${t.name} ${t.hp}/${t.max}`) : []; feed([ev.fell && ev.fell.length && `Fallen: ${ev.fell.join(', ')}`, ev.out && ev.out.length && `Down, but alive: ${ev.out.join(', ')}`, ev.fled && ev.fled.length && `Fled: ${ev.fled.join(', ')}`, up.length && `Standing: ${up.join(', ')}`].filter(Boolean).join('. '), '#ffd35c', 14000); },
     ask(ev, t) { if (t) feed(`The DM asks ${ev.all ? 'everybody' : t.name}: ${ev.what}`, '#ffd35c', 12000); },
     answer(ev, t) { if (t) later(() => feed(`${t.name}, ${ev.what} ${ev.total}: ${ev.ok ? 'success!' : 'not this time'}`, ev.ok ? '#8ff0ae' : '#c9ccd6', 9000), 1300); },
+    deed(ev, t) { if (t) { play('soon'); feed(`${t.name}: ${S.stepWords(t, { k: 'do', key: ev.key, text: ev.text }, () => '').text}`, tint(t), 14000); } },
+    travel(ev) { splash(ev.name, 3500); feed(`The party is now in ${ev.name}`, '#ffd35c', 9000); play('door'); },
+    trap(ev) { const w = tok(ev.id); splash(ev.name, 2600); feed(`${w ? w.name : 'Somebody'} sets off a trap: ${ev.name}${ev.dmg ? `, ${ev.dmg} damage` : ''}`, '#ff6b52', 9000); play('soon'); }, found(ev) { feed(`There is something here: ${ev.name}`, '#ffd35c', 9000); },
+    rest(ev) { splash(ev.kind === 'long' ? 'A long rest' : 'A short rest', 3000); feed(ev.kind === 'long' ? '8 hours later the party feels new again' : 'One hour to catch your breath', '#ffd35c', 9000); },
     settled(ev) { result(ev.n, 'Out of sight', false); },
     save(ev, t) { if (!t) return; const w = { up: `${t.name} is back up!`, stable: `${t.name} will live`, dead: `${t.name} has died` }[ev.end]; later(() => { feed(w || `${t.name} ${ev.d20 >= 10 ? 'hangs on' : 'is slipping away'}: ${ev.ok} of 3 good, ${ev.bad} of 3 bad`, ev.end === 'dead' || (!w && ev.d20 < 10) ? '#ff8a75' : '#8ff0ae', 9000); if (w) { splash(w, 3000); play(ev.end === 'dead' ? 'down' : 'heal'); } }, 1700); },
     self(ev, t) { if (t) feed(`${t.name}: ${ev.name}`, tint(t)); },
     turn(ev) { if (tok(ev.id)) play('turn'); },
     init(ev, t) { if (t) { play('dice'); feed(`${t.name} rolls ${ev.roll} for initiative`, tint(t)); } },
     roll(ev) { const r = ev.ROLL || ev.roll || ev; if (typeof r.by === 'string' && r.by !== 'dm' && !tok(r.by)) return; play('dice'); dice(r); if (/^Hide:/.test(r.label || '')) later(() => feed(r.total >= 15 ? `${r.name} is hidden` : `${r.name} is still in sight`, r.total >= 15 ? '#b79bff' : '#c9ccd6', 9000), 1300); },
-    hit(ev) { const a = tok(ev.by), b = tok(ev.target); if (!b) return; blow(ev, 'hit'); const n = Number.isFinite(ev.dmg) ? ` for ${ev.dmg}` : ''; feed((a ? `${a.name} ${ev.graze ? 'grazes' : 'hits'} ${b.name}${n}` : `${b.name} loses ${ev.dmg} HP: the DM's call`) + (ev.slow ? ' and slows it' : ev.weak ? ', a weak spot' : ''), tint(a || b)); result(ev.n, ev.graze ? `Miss, but it grazes: ${ev.dmg}` : ev.half ? `Saved: half, ${ev.dmg}` : `Hit! ${ev.dmg} damage${ev.slow ? ', slowed' : ''}`, b.side === 'hero' ? 'bad' : true); },
+    hit(ev) { const a = tok(ev.by), b = tok(ev.target); if (!b) return; blow(ev, 'hit'); const n = Number.isFinite(ev.dmg) ? ` for ${ev.dmg}` : ''; if (!ev.trap) feed((a ? `${a.name} ${ev.graze ? 'grazes' : 'hits'} ${b.name}${n}` : `${b.name} loses ${ev.dmg} HP: the DM's call`) + (ev.slow ? ' and slows it' : ev.weak ? ', a weak spot' : ''), tint(a || b)); result(ev.n, ev.graze ? `Miss, but it grazes: ${ev.dmg}` : ev.half ? `Saved: half, ${ev.dmg}` : `Hit! ${ev.dmg} damage${ev.slow ? ', slowed' : ''}`, b.side === 'hero' ? 'bad' : true); },
     miss(ev) { const a = tok(ev.by), b = tok(ev.target); if (!b) return; blow(ev, 'miss'); feed(ev.save ? `${b.name} saves: no damage` : a ? `${a.name} misses ${b.name}` : `${b.name} is missed`, tint(a || b)); result(ev.n, ev.save ? 'Saved!' : 'Miss', ev.save && b.side === 'hero'); },
     heal(ev) { const a = tok(ev.by), b = tok(ev.target); if (!b) return; play('heal'); feed(a && a !== b ? `${a.name} heals ${b.name} for ${ev.n}${ev.label ? ` with ${ev.label}` : ''}` : `${b.name} heals ${ev.n}${ev.label ? ` with ${ev.label}` : ''}`, '#8ff0ae'); },
     shield(ev, t) { if (!t) return; play('guard'); feed(ev.ok ? `${t.name} casts Shield: the blow bounces off!` : `${t.name} casts Shield`, tint(t)); },
     hold(ev, t) { if (t) feed(`${t.name} waits, and acts last`, tint(t)); },
     down(ev, t) { if (!t) return; const ms = Math.max(0, hitAt + IMPACT + 250 - now()); play('down', ms); if (t.side === 'hero') later(() => splash(`${t.name} is down!`, 2600), ms + 500); later(() => (!st || st.phase === 'battle') && feed(t.side === 'hero' ? `${t.name} is down!` : `${t.name} is defeated`, tint(t)), ms + 700); },
-    spawn(ev) { newcomers.add(ev.id); }, gone(ev, t) { if (t && !t.down) feed(`${t.name} is out of sight`); },
+    spawn(ev) { newcomers.add(ev.id); }, gone(ev, t) { if (t && t.side === 'hero') feed(`${t.name} left the game`, tint(t)); else if (t && !t.down) feed(`${t.name} is out of sight`); },
+    step(ev) { if (ev.stop) later(() => { if (st && st.phase === 'explore') splash('Everybody stops!'); }, ev.n * (typeof BOARD !== 'undefined' ? BOARD.stepTime(ev.n) : 170)); },
+    mode(ev) { feed({ free: 'Everybody may walk around', together: 'The party moves together: say what you do', freeze: 'The DM holds everybody still' }[ev.mode] || ''); },
     undo() { if (card) hide(0); cards = []; feed('The DM took back the last step'); },
   };
   const tint = (t) => (t.side === 'hero' ? hexOf(t.color) : '#ff8a75'), newcomers = new Set();
@@ -191,7 +211,7 @@
 
   // ---- which screen: the code until the first hero has done something, or what somebody chose ----
   function started() {
-    if (!st) return false; if (st.phase === 'battle' || Object.keys(st.doors || {}).length) return true;
+    if (!st) return false; if (st.phase === 'battle' || st.tokens.some((t) => t.intent) || Object.keys(st.doors || {}).length) return true;
     const m = typeof MAPS !== 'undefined' && MAPS[st.map]; return !!m && st.tokens.some((t) => t.side === 'hero' && (t.hurt > 0 || !m.spawns.some(([x, y]) => x === t.x && y === t.y)));
   }
   function screens() { if (!room) return; if (started()) begun = true; const want = st && (show || (begun && st.tokens.some((t) => t.side === 'hero') ? 'game' : 'lobby')) === 'game'; if (want) game(); else lobby(); drawBar(); tune(); }
@@ -201,25 +221,26 @@
   function ask(m) { wanted = m; if (DEMO) return; if (view !== 'wait') wait(m.t === 'host' ? 'Starting a game' : 'Looking for the game'); NET.send(m); }
   const ERR = { room: 'No game with that code. Try again.', full: 'That game has enough TVs.', slow: 'Too many tries. Wait a minute.' };
   const on = {
-    you(m) { wanted = null; if (m.code !== code) { code = String(m.code); st = room = null; begun = false; show = null; wait('Getting the game'); } if (!DEMO) { history.replaceState(null, '', `${location.pathname}?code=${code}`); NET.awake(); } },
-    room(m) { room = { code: m.code, name: typeof m.name === 'string' ? m.name : '', base: m.base, dm: m.dm, dmAway: m.dmAway, heroes: m.heroes || [] }; code = String(m.code); screens(); },
+    you(m) { wanted = null; last(String(m.code)); if (m.code !== code) { code = String(m.code); st = room = null; begun = false; show = null; wait('Getting the game'); } if (!DEMO) { history.replaceState(null, '', `${location.pathname}?code=${code}`); NET.awake(); } },
+    room(m) { room = { code: m.code, name: typeof m.name === 'string' ? m.name : '', base: m.base, screen: m.screen, dm: m.dm, dmAway: m.dmAway, heroes: m.heroes || [] }; code = String(m.code); measure(room.screen && room.screen.measure); if (!(room.screen && room.screen.scale)) toldScale = false; screens(); if (view === 'game' && room.screen && room.screen.scale && !ppi() && !toldScale) { toldScale = true; feed('This TV is not measured yet. DM: TV Control, then Measure this TV', '#ffd35c', 12000); } },
     s(m) {
-      if (!m || !Array.isArray(m.tokens)) return; const { phase, map, round, doors, tokens, order, turn, next, need, fog } = m; // nothing else is kept, whatever arrives
-      st = { phase, map, round, doors: doors || {}, fog, tokens: tokens.filter((t) => !t.hidden).map((t) => (t.side === 'hero' ? t : { ...t, hp: undefined, max: undefined })), order: order || [], turn, next, need: need || [] }; if (view !== 'begin' && view !== 'pad') screens();
+      if (!m || !Array.isArray(m.tokens)) return; const { phase, mode, map, round, doors, tokens, order, turn, next, need, fog, marks } = m; // nothing else is kept, whatever arrives
+      st = { phase, mode, map, round, doors: doors || {}, fog, ...(Array.isArray(marks) ? { marks } : {}), tokens: tokens.filter((t) => !t.hidden).map((t) => (t.side === 'hero' ? t : { ...t, hp: undefined, max: undefined })), order: order || [], turn, next, need: need || [] }; if (view !== 'begin' && view !== 'pad') screens();
       for (const id of newcomers) { const t = tok(id); if (t) feed(t.side === 'hero' ? `${t.name} joins the party` : `${t.name} appears!`, tint(t)); } newcomers.clear();
     },
     ev(ev) {
-      if (!ev || !st || !room) return; const t = tok(ev.id); if (ev.e === 'move' && t && t.side === 'hero' && show !== 'lobby') { begun = true; if (view !== 'game') screens(); } if (ev.e === 'battle' || ev.e === 'door') { begun = true; if (ev.e === 'battle') show = null; if (view !== 'game') screens(); }
+      if (!ev || !st || !room) return; const t = tok(ev.id); if (ev.e === 'move' && t && t.side === 'hero' && show !== 'lobby') { begun = true; if (view !== 'game') screens(); } if (['battle', 'door', 'deed', 'rest', 'travel', 'ping'].includes(ev.e)) { begun = true; if (ev.e === 'battle') show = null; if (view !== 'game') screens(); }
       if (view !== 'game') return; if (board) board.event(ev); if (Object.prototype.hasOwnProperty.call(EV, ev.e)) EV[ev.e](ev, t);
     },
     open({ seated: yes }) { document.body.classList.remove('off'); if (yes) return; if (wanted) return void NET.send(wanted); if (view === '' || seated()) begin(); },
     lost() { if (view === '') wait('Finding the game'); document.body.classList.add('off'); },
-    err(c) { if (!wanted) return; const was = wanted; wanted = null; if (was.t === 'watch') pad(ERR[c] || 'That did not work. Try again.'); else begin(c === 'slow' ? ERR.slow : 'That did not work. Try again.'); },
+    err(c) { if (!wanted) return; const was = wanted; wanted = null; if (was.t === 'watch' && c === 'room' && was.code === last()) { last(''); return begin('That game is over.'); } if (was.t === 'watch') pad(ERR[c] || 'That did not work. Try again.'); else begin(c === 'slow' ? ERR.slow : 'That did not work. Try again.'); },
     bye({ other }) { if (other) { screen('begin', '<h1>Open in another tab</h1><p class="note">This game is on another tab of this TV.</p><button data-first>Show it here</button>'); st = room = null; code = ''; $('button', el).onclick = () => { wait('Getting the game'); NET.connect(); }; return first(); } const mine = leaving; leaving = false; begin(mine ? '' : 'That game is over.'); },
   };
 
   if (DEMO) { window.TV = { hear(t, m) { on[t](m); }, begin, pad, lost(yes) { document.body.classList.toggle('off', yes); }, show(v) { show = v; screens(); }, reset() { st = room = null; code = ''; begun = false; show = null; document.body.classList.remove('off'); } }; begin(); return; }
   const asked = (new URLSearchParams(location.search).get('code') || '').replace(/\D/g, '').slice(0, 4), ok = asked.length === 4;
   if (ok) wanted = { t: 'watch', code: asked };
+  if (new URLSearchParams(location.search).has('pick')) { try { const s = JSON.parse(localStorage.getItem('tc.seat.tv')); if (s && s.code) last(String(s.code)); localStorage.removeItem('tc.seat.tv'); } catch { /* nothing kept */ } } // from the home page: ask which game. A reload, or /tv itself, still goes straight back.
   wait('Finding the game'); NET.connect({ role: 'tv', code: ok ? asked : undefined, on });
 })();

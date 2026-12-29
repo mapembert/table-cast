@@ -37,7 +37,7 @@
     if (o) { opts = o; on = o.on || {}; seat = load(); if (seat && o.code && String(o.code) !== seat.code) seat = null; if (!seat && o.code) seat = games().find((g) => g.role === o.role && g.code === String(o.code)) || null; seated = false; }
     if (opts) { parked = false; tries = 0; dial(); }
   }
-  function drop() { clearTimeout(retryT); clearTimeout(openT); clearTimeout(askT); askT = 0; ready = false; const w = ws; ws = null; if (w) { w.onopen = w.onmessage = w.onclose = w.onerror = null; try { w.close(); } catch { /* already gone */ } } }
+  function drop() { clearTimeout(retryT); clearTimeout(openT); clearTimeout(askT); askT = 0; ready = false; line = null; const w = ws; ws = null; if (w) { w.onopen = w.onmessage = w.onclose = w.onerror = null; try { w.close(); } catch { /* already gone */ } } }
   function dial() {
     drop();
     const w = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
@@ -54,9 +54,17 @@
     retryT = setTimeout(dial, ([300, 800, 1500, 2500][tries++] || 3000) + Math.random() * 300);
     if (!told) { told = true; call('lost'); }
   }
+  // A map made from a picture is fetched once, before the state that needs it is passed on. Everything after it waits in line.
+  let line = null;
+  function fetchMap(k, w, n = 0) {
+    fetch('mapdata/' + k).then((r) => (r.ok ? r.json() : r.status === 404 ? null : Promise.reject(new Error('later')))).then((d) => { if (w !== ws) return; MAPS[k] = d; const l = line; line = null; for (const x of l) hear(x); }) // null: it is gone, the page says so
+      .catch(() => { if (w === ws) setTimeout(() => { if (w === ws) fetchMap(k, w, n + 1); }, Math.min(5000, 500 * (n + 1))); });
+  }
   function hear(data) {
     heard = Date.now(); clearTimeout(askT); askT = 0;
     let m; try { m = JSON.parse(data); } catch { return; }
+    if (line) { if (m.t !== 'hi') line.push(data); return; }
+    if (m.t === 's' && /^p[0-9a-f]{32}-\d+$/.test(m.map) && typeof MAPS !== 'undefined' && !(m.map in MAPS)) { line = [data]; return fetchMap(m.map, ws); }
     if (m.t === 'hi') return;
     if (m.t === 'you') { keep({ tok: m.tok, code: m.code }); note(m.role, m.tok, m.code); seated = true; call('you', m); if (trying) up(true); return; }
     if (trying && m.t === 'err') { const had = seated; lose(); seated = false; if (had) call('bye', { other: false }); return up(false); } // the room or our seat is gone
@@ -64,7 +72,7 @@
     if (m.t === 'bye') { lose(); seated = false; return call('bye', { other: false }); }
     if (m.t === 'ev') return call('ev', m.ev);
     if (m.t === 'err') return call('err', m.code);
-    if (m.t === 'room' || m.t === 's' || m.t === 'peek') call(m.t, m);
+    if (m.t === 'room' || m.t === 's' || m.t === 'peek' || m.t === 'log') call(m.t, m);
   }
   function raw(o) { if (!ws || ws.readyState !== 1) return false; ws.send(JSON.stringify(o)); return true; }
   const send = (o) => ready && raw(o);

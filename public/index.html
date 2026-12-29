@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#17191f"><meta name="format-detection" content="telephone=no">
 <title>Table Cast</title>
-<link rel="icon" href="data:,"><link rel="stylesheet" href="splash.css"><link rel="stylesheet" href="phone.css">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="splash.css"><link rel="stylesheet" href="ui.css"><link rel="stylesheet" href="phone.css">
 </head>
 <body>
 <p id="load" class="full">Finding your table…</p>
@@ -28,15 +28,16 @@
 
 <main id="game" hidden>
   <button type="button" id="top" data-do="top"></button>
-  <div id="left"><div id="order"></div><div id="map"><canvas id="board" aria-label="Map"></canvas><button type="button" id="center" data-do="center" aria-label="Show my hero"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></button><p id="nomap" hidden>The map could not load. You can still use your moves.</p></div></div>
+  <div id="left"><div id="order"></div><div id="map"><canvas id="board" aria-label="Map"></canvas><button type="button" id="path" data-do="path" aria-pressed="false" title="Auto path: the most direct way. My path: you choose every square."><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="19" r="2"/><path d="M7 19h4v-6h6V7"/><path d="M14 8l3-4 3 4"/></svg><span id="pathword">Auto path</span></button><button type="button" id="ping" data-do="ping" aria-label="Ping: point at a place on the map" title="Point at a place"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9.5" stroke-dasharray="3.6 2.4"/><circle cx="12" cy="12" r="5.2"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg></button><button type="button" id="seen" data-do="seen" aria-label="Show all of the map we have seen" title="All we have seen"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg></button><button type="button" id="center" title="My hero" data-do="center" aria-label="Show my hero"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></button><p id="nomap" hidden>The map could not load. You can still use your moves.</p></div></div>
   <div id="right"></div>
   <nav id="tabs" aria-label="Your hero"></nav>
 </main>
 
+<button type="button" data-ui class="gear" id="gear" aria-label="Size of the buttons"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/><circle cx="12" cy="12" r="6.6"/></svg></button>
 <div id="over" hidden></div>
 <div id="card" data-do="uncard" hidden></div>
 <div id="toast" role="status"></div>
 
-<script src="shared.js"></script><script src="maps.js"></script><script src="sprites.js"></script><script src="splash.js"></script><script src="audio.js"></script><script src="map.js"></script><script src="net.js"></script><script src="phone.js"></script>
+<script src="device.js"></script><script src="ui.js"></script><script src="shared.js"></script><script src="maps.js"></script><script src="sprites.js"></script><script src="rings.js"></script><script src="rings-elves.js"></script><script src="rings-nature.js"></script><script src="rings-war.js"></script><script src="badges.js"></script><script src="looks.js"></script><script src="splash.js"></script><script src="audio.js"></script><script src="map.js"></script><script src="net.js"></script><script src="phone.js"></script>
 </body>
 </html>

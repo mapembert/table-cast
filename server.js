@@ -46,6 +46,7 @@ const server = http.createServer((req, res) => {
   if (url.includes('\0')) { res.writeHead(400); return res.end(); }
   if (url === '/review') return req.headers['cf-connecting-ip'] ? json(res, 403, {}) : review(req, res); // this house only, never the public link
   if (url === '/changes') return req.headers['cf-connecting-ip'] ? json(res, 403, {}) : json(res, 200, changes()); // the test page flashes what changed
+  if (ROOMS.web(req, res, url)) return; // maps from pictures
   const file = url === '/roadmap.md' ? ROADMAP : url === '/playtests.md' ? PLAYTESTS : path.join(PUB, pageOf(url));
   if (file !== ROADMAP && file !== PLAYTESTS && !file.startsWith(PUB + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {

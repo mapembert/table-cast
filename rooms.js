@@ -2,12 +2,13 @@
 // Rooms: codes, seats, the DM key, reconnect, saves and the WebSocket. The rules live in game.js; messages are in docs/PROTOCOL.md.
 const crypto = require('crypto'), fs = require('fs'), path = require('path');
 const { WebSocketServer } = require('ws');
-const S = require('./public/shared.js');
+const S = require('./public/shared.js'), PICS = require('./pictures.js'), MAPS = require('./public/maps.js');
+const STORY = require('./public/story.js');
 
 const DAY = 86400000;
 // Times in ms. Tests change these two with TC_TIMES='{"ping":300}' and TC_MAX='{"rooms":3}'.
 const T = { tick: 100, save: 500, ping: 8000, keep: 30 * DAY, ...JSON.parse(process.env.TC_TIMES || '{}') };
-const MAX = { heroes: 6, tvs: 4, rooms: 500, sockets: 40, total: 1000, bytes: 4096, burst: 40, perSec: 15, floods: 200, name: 16, title: 24, mine: 12,
+const MAX = { log: 600, heroes: 6, tvs: 4, rooms: 500, sockets: 40, total: 1000, bytes: 4096, burst: 40, perSec: 15, floods: 200, name: 16, title: 24, mine: 12, maps: 30,
   wrong: 8, wrongMs: 60000, wrongIp: 40, wrongIpMs: 600000, hosts: 20, ...JSON.parse(process.env.TC_MAX || '{}') };
 const MAP = 'crypt';
 const DIR = path.join(process.env.TC_DATA || path.join(__dirname, 'data'), 'rooms');
@@ -16,6 +17,15 @@ const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no I, L, O, 0 or 1: they l
 
 const loadGame = () => require(process.env.TC_GAME ? path.resolve(process.env.TC_GAME) : './game.js').Game; // tests can put in another one
 const newTok = () => crypto.randomBytes(16).toString('hex');
+// What the DM lets the TV show, and where its camera looks: the heroes, all squares seen so far, or the whole map.
+const SCREEN = { party: true, title: true, fog: true, look: 'heroes' }, LOOKS = ['heroes', 'seen', 'all'];
+// Only there when they are used. scale: inches for one square, with `at` in the middle of the TV. measure: a test shape of n by n squares, and how long the DM's ruler says it is.
+// words: false hides the words under the badges. flat: the TV lies on a table (true) or hangs on a wall (false); when it is not there, at scale means a table.
+// spin: how fast the badges circle (1 when it is not there). ring: how strong a ring is while it waits, in percent (40 when it is not there).
+const within = (v, a, b) => typeof v === 'number' && v >= a && v <= b;
+const EXTRA = { words: (v) => v === false, flat: (v) => typeof v === 'boolean', spin: (v) => [0, 0.5, 2].includes(v), ring: (v) => Number.isInteger(v) && within(v, 0, 100), turn: (v) => [1, 2, 3].includes(v), scale: (v) => within(v, 0.25, 4), at: (v) => Array.isArray(v) && v.length === 2 && v.every((n) => within(n, -20, 200)), measure: (v) => !!v && typeof v === 'object' && !Array.isArray(v) && Number.isInteger(v.n) && within(v.n, 1, 12) && (v.inches === undefined || within(v.inches, 1, 200)) && Object.keys(v).every((k) => k === 'n' || k === 'inches') };
+const merged = (a, b) => Object.fromEntries(Object.entries({ ...a, ...b }).filter(([, v]) => v !== null));
+const screenOk = (o) => !!o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).length > 0 && Object.entries(o).every(([k, v]) => (k in EXTRA ? v === null || EXTRA[k](v) : k === 'look' ? LOOKS.includes(v) : ['party', 'title', 'fog'].includes(k) && typeof v === 'boolean'));
 const isStr = (v, re) => typeof v === 'string' && re.test(v);
 const isColor = (c) => Number.isInteger(c) && c >= 0 && c < S.COLORS.length;
 const isClass = (c) => typeof c === 'string' && Object.hasOwn(S.CLASSES, c);
@@ -39,7 +49,7 @@ const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(typeof o === 's
 
 // Somebody with a seat, p: { role: 'hero'|'dm'|'tv', id, tok, ws, sent } and for heroes name, cls, color.
 class Room {
-  constructor(code) { Object.assign(this, { code, name: '', key: null, dm: null, tvs: [], heroes: [], nextId: 1, used: Date.now(), game: null, good: null, fails: 0, failAt: 0, timer: null, seen: '' }); this.newKey(); }
+  constructor(code) { Object.assign(this, { code, name: '', screen: { ...SCREEN }, key: null, dm: null, maps: [], tvs: [], heroes: [], nextId: 1, used: Date.now(), game: null, good: null, fails: 0, failAt: 0, timer: null, seen: '', log: [], names: {} }); this.newKey(); }
 
   get people() { return [...this.heroes, ...(this.dm ? [this.dm] : []), ...this.tvs]; }
   get busy() { return this.people.some((p) => p.ws); }
@@ -54,6 +64,7 @@ class Room {
   seat(p, ws) {
     p.ws = ws; p.sent = ''; ws.seat = { room: this, p };
     send(ws, { t: 'you', role: p.role, id: p.id, code: this.code, tok: p.tok, ...(p.role === 'dm' ? { key: this.key } : {}) });
+    if (p.role === 'dm') send(ws, { t: 'log', all: this.log });
     this.changed(); this.deliver();
   }
   // bye: the page is told that its seat is gone. It may ask for another one on the same line.
@@ -95,7 +106,7 @@ class Room {
   // ---- who is here ----
   view(ws) {
     const base = ws.cf ? null : publicUrl() || (ws.home ? lanBase() : null);
-    return { t: 'room', code: this.code, name: this.name, base, dm: !!this.dm, dmAway: !!this.dm && !this.dm.ws, heroes: this.heroes.map(({ id, name, cls, color, ws: w }) => ({ id, name, cls, color, away: !w })), tvs: this.tvs.filter((p) => p.ws).length };
+    return { t: 'room', code: this.code, name: this.name, screen: this.screen, base, ...(ws.seat && ws.seat.p.role === 'dm' ? { maps: this.mapList() } : {}), dm: !!this.dm, dmAway: !!this.dm && !this.dm.ws, heroes: this.heroes.map(({ id, name, cls, color, ws: w }) => ({ id, name, cls, color, away: !w })), tvs: this.tvs.filter((p) => p.ws).length };
   }
   // One line of "My games": only for somebody who has a seat here.
   brief(p) {
@@ -103,6 +114,28 @@ class Room {
   }
   changed() { this.used = Date.now(); this.tell(); this.save(); }
   tell() { for (const p of this.people) if (p.ws) { p.base = publicUrl(); send(p.ws, this.view(p.ws)); } }
+
+  // ---- maps from pictures, see pictures.js ----
+  mapSet() { const o = { ...MAPS }; for (const id of this.maps) { const m = PICS.get(id); if (m) o[id] = m; } return o; }
+  mapList() { return [...Object.values(MAPS).map((m) => ({ id: m.id, name: m.name, w: m.w, h: m.h, ready: true })), ...this.maps.map((id) => PICS.get(id)).filter(Boolean).map((m) => ({ id: m.id, key: m.key, name: m.name, w: m.w, h: m.h, img: m.pic.img, ready: m.floor >= 12 }))].map((m) => ({ ...m, ...(this.here === m.id ? { here: true } : {}) })); }
+  get here() { return (this.game && this.game.d && this.game.d.map) || MAP; }
+  mayAdd() { return this.maps.length < MAX.maps; }
+  mapSaved(id, was) { // was: the map before it was changed
+    const q = was ? ((PICS.get(id).pic.turn || 0) - (was.pic.turn || 0) + 4) % 4 : 0;
+    if (!this.maps.includes(id)) this.maps.push(id); for (const r of rooms.values()) if (r.maps.includes(id)) { if (r.here === id) { if (q && r.screen.at) { const [x, y] = S.spin(r.screen.at[0] - 0.5, r.screen.at[1] - 0.5, was.w, was.h, q); r.screen = { ...r.screen, at: [x + 0.5, y + 0.5].map((v) => Math.max(0, Math.min(100, v))) }; } r.play((g) => { if (PICS.get(id).floor) g.redraw(r.mapSet()); }); r.deliver(); } r.changed(); } }
+  // The middle of the whole map ('all': of a picture, what is uncovered) or of what the heroes have seen ('seen'), in squares.
+  middle(what) {
+    const map = this.mapSet()[this.here]; if (!map) return null; const seen = (this.game && this.game.d && this.game.d.seen) || [], b = [1e9, 1e9, -1, -1];
+    map.tiles.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (what === 'seen' ? (seen[y] || '')[x] === '1' : !map.pic || r[x] !== '#') { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x + 1); b[3] = Math.max(b[3], y + 1); } });
+    if (b[2] < 0) { const p = map.spawns[0]; return p ? [p[0] + 0.5, p[1] + 0.5] : null; } return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+  }
+  map(m) {
+    if (m.do === 'add') { if (!PICS.get(m.id)) return 'bad'; if (!this.maps.includes(m.id)) { if (!this.mayAdd()) return 'full'; this.maps.push(m.id); } return void this.changed(); }
+    if (m.do === 'remove') { if (!this.maps.includes(m.id)) return 'bad'; if (this.here === m.id) return 'no'; this.maps = this.maps.filter((x) => x !== m.id); this.play((g) => { if (g.d.away) delete g.d.away[m.id]; }); return void this.changed(); }
+    if (m.do !== 'use') return 'bad'; const q = this.mapList().find((x) => x.id === m.id); if (!q || !q.ready) return 'bad';
+    const code = this.play((g) => g.travel(m.id, this.mapSet()) || null); if (code) return code; if (code === undefined) return 'bad';
+    if (this.screen.at) { const p = this.mapSet()[m.id].spawns[0]; this.screen = { ...this.screen, at: [p[0] + 0.5, p[1] + 0.5] }; } this.changed(); this.deliver(); return null;
+  }
 
   // ---- the game: every call goes through play(), so a mistake in the rules can never stop the server ----
   play(fn) {
@@ -113,7 +146,7 @@ class Room {
     try {
       const g = new (loadGame())({ map: MAP, rand: Math.random, now: Date.now() });
       for (const h of this.heroes) g.addHero(h.id, { name: h.name, cls: h.cls, color: h.color });
-      this.game = g; return true;
+      if (g.d) g.d.approve = true; this.game = g; return true; // approve, at the table: a player says the whole turn first
     } catch (e) { this.oops('The game does not start', e); this.game = null; return false; }
   }
   oops(what, e) { if (this.fails < 5) console.error(`Room ${this.code}: ${what}:`, e && e.stack); }
@@ -125,14 +158,34 @@ class Room {
     if (!this.game && this.fails <= 5) this.start(); // after that it rests until somebody does something
   }
   revive(o, had) {
-    const g = loadGame().load(o, { rand: Math.random, now: Date.now() });
+    const g = loadGame().load(o, { rand: Math.random, now: Date.now(), maps: this.mapSet() }); if (g.travel && !this.mapSet()[g.d.map]) { g.d.phase = 'explore'; g.travel(MAP); } // its picture is gone if (g.d && g.d.approve === undefined) g.d.approve = true; // a game from before this
     for (const h of this.heroes) if (!had.includes(h.id)) g.addHero(h.id, { name: h.name, cls: h.cls, color: h.color });
     for (const id of had) if (!this.heroes.some((h) => h.id === id)) g.removeHero(id);
     return g;
   }
-  act(who, m) { const { t, ...msg } = m, code = this.play((g) => g.act(who, msg, Date.now()) || null); this.deliver(); this.save(); return code === undefined ? 'bad' : code; }
+  act(who, m) {
+    const { t, ...msg } = m, was = this.tale((o) => STORY.before(msg, o.token(who === 'dm' ? msg.id : who), o)), code = this.play((g) => g.act(who, msg, Date.now()) || null);
+    this.deliver(undefined, code === null && was ? { who, m: msg, was } : null); this.save(); return code === undefined ? 'bad' : code;
+  }
+  // ---- the log of the DM: what happened, in words. It is only told, so a mistake here never stops the game ----
+  tale(f) {
+    try {
+      const d = (this.game && this.game.d) || {}, tok = d.tokens && typeof d.tokens === 'object' ? d.tokens : {}, token = (id) => (typeof id === 'string' && Object.hasOwn(tok, id) ? tok[id] : null);
+      for (const id of Object.keys(tok)) this.names[id] = tok[id].name; return f({ token, name: (id) => (typeof id === 'string' && Object.hasOwn(this.names, id) ? this.names[id] : 'Somebody'), mark: (k) => (typeof k === 'string' && Object.hasOwn(d.marks || {}, k) ? d.marks[k] : null), strikers: (id) => Object.values(tok).filter((t) => t.offer && t.offer.id === id).map((t) => t.name), round: d.phase === 'battle' ? d.round : 0 });
+    } catch (e) { this.oops('The log', e); return null; }
+  }
+  note(list, did) {
+    const add = this.tale((o) => {
+      const born = did && did.who === 'dm' && did.m.a === 'spawn' && list.find((x) => x.ev.e === 'spawn'), quiet = born ? born.ev.id : did && did.who === 'dm' && ['hide', 'remove'].includes(did.m.a) ? did.m.id : null, x = did && STORY.act(did.who, did.m, did.was, { ...o, added: born && born.ev.id });
+      return [...(x ? [{ k: 'say', x }] : []), ...STORY.batch(list, { ...o, quiet })].map((l) => ({ n: 0, at: Date.now(), ...(o.round ? { r: o.round } : {}), k: l.k, x: l.x.slice(0, 600) }));
+    }); if (!add || !add.length) return;
+    const last = this.log[this.log.length - 1]; if (did && ['fog', 'badge'].includes(did.m.a) && add.length === 1 && last && last.x === add[0].x && add[0].at - last.at < 60000) return; // one stroke of the brush after the other
+    for (const l of add) { l.n = this.logN = (this.logN || (last ? last.n : 0)) + 1; this.log.push(l); } if (this.log.length > MAX.log) this.log.splice(0, this.log.length - MAX.log);
+    if (this.dm) send(this.dm.ws, { t: 'log', add });
+  }
   // First the events, then the new state, to everybody whose own view changed.
-  deliver(list = (this.game && this.play((g) => g.drain())) || []) {
+  deliver(list = (this.game && this.play((g) => g.drain())) || [], did = null) {
+    if (list.length || did) this.note(list, did);
     for (const x of list) { const s = JSON.stringify({ t: 'ev', ev: x.ev }); for (const p of this.people) if (x.to == null || p.id === x.to) send(p.ws, s); }
     if (!this.game) return;
     for (const p of this.people) {
@@ -154,7 +207,7 @@ class Room {
   write() {
     clearTimeout(this.timer); this.timer = null; if (rooms.get(this.code) !== this) return;
     const game = this.play((g) => JSON.stringify(g.save())); if (game) this.good = { game, heroes: this.heroes.map((h) => h.id) };
-    const o = { v: 1, code: this.code, name: this.name, key: this.key, used: this.used, nextId: this.nextId, dm: this.dm && this.dm.tok, tvs: this.tvs.map((p) => p.tok), heroes: this.heroes.map(({ id, name, cls, color, tok }) => ({ id, name, cls, color, tok })) };
+    const o = { v: 1, code: this.code, name: this.name, screen: this.screen, maps: this.maps, key: this.key, log: this.log, used: this.used, nextId: this.nextId, dm: this.dm && this.dm.tok, tvs: this.tvs.map((p) => p.tok), heroes: this.heroes.map(({ id, name, cls, color, tok }) => ({ id, name, cls, color, tok })) };
     try {
       fs.mkdirSync(DIR, { recursive: true });
       fs.writeFileSync(this.file + '.tmp', JSON.stringify({ ...o, game: this.good ? { heroes: this.good.heroes, state: JSON.parse(this.good.game) } : null }));
@@ -172,8 +225,9 @@ class Room {
     if (!o.heroes.every((h) => h && isStr(h.id, /^h\d+$/) && +h.id.slice(1) < o.nextId && isStr(h.tok, tok) && cleanName(h.name) === h.name && h.name && isClass(h.cls) && isColor(h.color))) no();
     const all = [o.dm, ...o.tvs, ...o.heroes.map((h) => h.tok)].filter(Boolean); if (new Set(all).size !== all.length || all.some((t) => tokens.has(t))) no();
     const r = new Room(o.code); keys.delete(r.key); keys.set(o.key, r);
-    Object.assign(r, { name: cleanName(o.name, MAX.title), key: o.key, used: o.used, nextId: o.nextId, dm: o.dm && { role: 'dm', id: 'dm', tok: o.dm, ws: null }, tvs: o.tvs.map((t) => ({ role: 'tv', id: null, tok: t, ws: null })), heroes: o.heroes.map(({ id, name, cls, color, tok: t }) => ({ role: 'hero', id, name, cls, color, tok: t, ws: null })) });
+    Object.assign(r, { name: cleanName(o.name, MAX.title), screen: { ...SCREEN, ...(screenOk(o.screen) ? o.screen : {}) }, maps: Array.isArray(o.maps) ? o.maps.filter((id) => PICS.get(id)).slice(0, MAX.maps) : [], key: o.key, used: o.used, nextId: o.nextId, dm: o.dm && { role: 'dm', id: 'dm', tok: o.dm, ws: null }, tvs: o.tvs.map((t) => ({ role: 'tv', id: null, tok: t, ws: null })), heroes: o.heroes.map(({ id, name, cls, color, tok: t }) => ({ role: 'hero', id, name, cls, color, tok: t, ws: null })) });
     for (const p of r.people) tokens.set(p.tok, { room: r, p });
+    if (Array.isArray(o.log)) r.log = o.log.filter((l) => l && Number.isSafeInteger(l.n) && Number.isFinite(l.at) && typeof l.x === 'string' && ['move', 'turn', 'say'].includes(l.k)).slice(-MAX.log);
     if (o.game) try { r.game = r.revive(o.game.state, o.game.heroes); r.good = { game: JSON.stringify(o.game.state), heroes: o.game.heroes }; } catch (e) {
       console.error(`Room ${r.code}: the saved game does not load, so it starts again with the same heroes (copy in ${file}.bad):`, e && e.message); r.game = null;
       try { fs.copyFileSync(path.join(DIR, file), path.join(DIR, file + '.bad')); } catch { /* only a copy */ }
@@ -240,6 +294,8 @@ function answer(ws, m) { // returns an error code or nothing
     if (m.t === 'leave') return void room.leave(p);
     if (m.t === 'act') return p.role === 'tv' || typeof m.a !== 'string' ? 'bad' : room.act(p.id, m); // a TV only looks
     if (m.t === 'name') { if (p.role !== 'dm' || typeof m.name !== 'string') return 'bad'; room.name = cleanName(m.name, MAX.title); return void room.changed(); }
+    if (m.t === 'screen') { if (p.role === 'dm' && m.set && typeof m.set === 'object' && ['all', 'seen'].includes(m.set.at)) m.set = { ...m.set, at: room.middle(m.set.at) }; if (p.role !== 'dm' || !screenOk(m.set)) return 'bad'; room.screen = merged(room.screen, m.set); return void room.changed(); }
+    if (m.t === 'map') return p.role !== 'dm' || typeof m.id !== 'string' ? 'bad' : room.map(m) || undefined;
     if (m.t === 'kick') { const h = p.role === 'dm' && room.heroes.find((x) => x.id === m.id); return h ? void room.leave(h) : 'bad'; }
     return 'bad';
   }
@@ -305,4 +361,8 @@ function attach(server, { lan } = {}) {
   return { close() { clearInterval(ticker); clearInterval(pinger); each((r) => { if (r.timer || r.busy) r.write(); }); for (const ws of wss.clients) { ws.seat = null; ws.terminate(); } wss.close(); } };
 }
 
-module.exports = { attach };
+// Whose DM key is in this request? Wrong ones count like wrong codes.
+function dmRoom(req) { const ip = addressOf(req), k = String(req.headers['x-dm-key'] || ''); if (!under(recOf(wrongIps, ip), MAX.wrongIp, MAX.wrongIpMs)) return null; const r = keys.get(k); if (!r) count(recOf(wrongIps, ip)); return r || null; }
+const web = (req, res, url) => PICS.http(req, res, url, dmRoom);
+
+module.exports = { attach, web };

@@ -126,6 +126,60 @@
     return go.stop;
   });
 
+  // ---- indicators: the rings of rings-*.js ----
+  const ring = { n: 1, wake: 0, who: 'mini', fade: RINGS.FADE }; try { const v = parseFloat(localStorage.getItem('tc-ringfade')); if (v >= 0 && v <= 1) ring.fade = v; } catch { /* private mode */ }
+  const HOLDS = [[1, '1 square'], [2, 'Large, 2'], [3, 'Huge, 3'], [4, 'Gargantuan, 4']];
+  Object.assign(bars, {
+    n: () => choice('Creature size', HOLDS, () => ring.n, (v) => { ring.n = +v; }),
+    wake: () => choice('Shows', [[0, 'Waiting'], [1, 'Its turn'], ['both', 'Back and forth']], () => ring.wake, (v) => { ring.wake = v === 'both' ? v : +v; }),
+    fade: () => { const f = el('fieldset', 'ga-set'), row = el('label', 'ga-row'), i = el('input'), out = el('output'); const say = () => { out.textContent = Math.round(ring.fade * 100) + '%'; }; Object.assign(i, { type: 'range', min: 0, max: 100, step: 5 }); i.value = Math.round(ring.fade * 100); i.setAttribute('aria-label', 'Strength while waiting'); i.style.cssText = 'width:200px;height:44px;accent-color:var(--gold)'; out.style.cssText = 'min-width:3.5ch;align-self:center;font-weight:700;font-size:20px';
+      i.oninput = () => { ring.fade = i.value / 100; say(); try { localStorage.setItem('tc-ringfade', ring.fade); } catch { /* private mode */ } }; say(); row.append(i, out); const name = el('legend', '', 'Strength while waiting'); name.style.cssText = 'position:static;width:auto;height:auto;clip-path:none'; f.append(name, row); return f; },
+    who: () => choice('Standing on it', [['mini', 'A mini'], ['figure', 'A figure'], ['none', 'Nothing']], () => ring.who, (v) => { ring.who = v; }),
+  });
+  TEST.add('art/indicators', (box) => {
+    const go = studio(box), all = ['n', 'wake', 'fade', 'who', 'color', 'theme', 'speed']; bar(box, ...all);
+    // one creature in the middle of the floor; `n` squares wide
+    const draw = (key, i, size) => (g, w, h, t) => {
+      const n = size || ring.n, s = Math.min(w, h) / (n + 1.7), x = (w - n * s) / 2, y = (h - n * s) / 2, color = st.mix ? i % S.COLORS.length : st.color; floor(g, w, h, x, y, s, i * 5);
+      RINGS.draw(g, key, x, y, s, { squares: n, t, wake: ring.wake === 'both' ? Math.max(0, Math.min(1, 0.5 - Math.sin(t * Math.PI / 3) * 4)) : ring.wake, fade: ring.fade, color });
+      if (ring.who === 'figure') ART.token(g, n > 1 ? 'ogre' : S.CLASSES[key] ? key : 'fighter', x, y, n * s, { t, color });
+      else if (ring.who === 'mini') { const c = x + n * s / 2, d = y + n * s / 2; for (const [r, f] of [[0.5, '#0c0d12'], [0.46, '#2b2e38'], [0.36, '#383c49']]) { g.fillStyle = f; g.beginPath(); g.arc(c, d, n * s * r, 0, 7); g.fill(); } } // the round base of a real one
+    };
+    for (const group of [...new Set(Object.values(RINGS.LIST).map((d) => d.group))]) {
+      const grid = el('div', 'ga-grid'); grid.style.marginBottom = '24px'; box.append(el('h3', '', group), grid);
+      for (const [key, d] of Object.entries(RINGS.LIST)) if (d.group === group) { const i = Object.keys(RINGS.LIST).indexOf(key);
+        go.view(card(grid, d.name, d.about, () => go.open(d.name, d.about, null, (dlg, add) => {
+          const row = el('div', 'ga-grid'); for (const [n, label] of HOLDS) { const f = el('figure'), c = el('canvas'); f.style.margin = 0; f.append(c, el('figcaption', '', label)); row.append(f); add(c, (w) => w, draw(key, i, n)); }
+          const b = el('div', 'ga-bar'); b.style.margin = '14px 0 0'; b.append(...all.slice(1).map((k) => bars[k]())); dlg.append(row, b); dlg.addEventListener('close', () => { const t = el('div'); bar(t, ...all); box.querySelector('.ga-bar').replaceWith(t.firstChild); });
+        })), 220, draw(key, i));
+      }
+    }
+    return go.stop;
+  });
+
+  // ---- badges ----
+  const spin = { out: true, speed: 1, words: true }; Object.assign(bars, {
+    words: () => choice('Words under badges', [[true, 'Shown'], [false, 'Hidden']], () => spin.words, (v) => { spin.words = v; }),
+    orbit: () => choice('Badges circle', [[0, 'Not'], [0.5, 'Slow'], [1, 'Normal'], [2, 'Fast']], () => spin.speed, (v) => { spin.speed = +v; }),
+    feet: () => choice('Badges made for', [[true, 'A table'], [false, 'A TV on the wall']], () => spin.out, (v) => { spin.out = v; }),
+  });
+  const worn = new Set(['sneaking', 'poisoned', 'hit']), NUM = { exhausted: 2, hit: 12, heal: 8, extra: 5 };
+  TEST.add('art/badges', (box) => {
+    const go = studio(box), all = ['words', 'n', 'orbit', 'feet', 'who', 'theme', 'speed']; bar(box, ...all); const stage = el('canvas', 'ga-room'); box.append(stage);
+    go.view(stage, (w) => (w < 500 ? 230 : 300), (g, w, h, t) => { // the same creature on a TV, a tablet and a phone
+      const n = ring.n, sizes = w < 500 ? [64, 40] : [120, 64, 40], k = Math.min(1, (h - 40) / ((n + 1.4) * sizes[0]), w / sizes.reduce((s, v) => s + v * (n + 1.4), 0)); floor(g, w, h, 0, 0, sizes[0] * k, 3); let x = (w - sizes.reduce((s, v) => s + v * k * (n + 1.4), 0)) / 2;
+      const list = [...worn].map((b) => (NUM[b] ? [b, NUM[b]] : b)); sizes.forEach((v, i) => { const s = v * k, y = (h - n * s) / 2 + 8; x += s * 0.7; RINGS.draw(g, ['druid', 'elven', 'fighter'][i], x, y, s, { squares: n, t, fade: ring.fade, wake: i ? 0 : 1, color: i });
+        if (ring.who === 'figure') ART.token(g, n > 1 ? 'ogre' : 'fighter', x, y, n * s, { t, color: i }); else if (ring.who === 'mini') { g.fillStyle = '#2b2e38'; g.beginPath(); g.arc(x + n * s / 2, y + n * s / 2, n * s * 0.48, 0, 7); g.fill(); }
+        BADGES.around(g, list, x, y, s, n, t, { out: spin.out, speed: spin.speed, words: spin.words }); x += (n + 0.7) * s; });
+    });
+    const wipe = el('button', 'ga-close', 'Take all off'); wipe.type = 'button'; wipe.style.marginBottom = '18px'; box.append(wipe); const cards = []; const marks = () => cards.forEach(([k, b]) => { b.setAttribute('aria-pressed', worn.has(k)); b.style.borderColor = worn.has(k) ? 'var(--gold)' : ''; }); wipe.onclick = () => { worn.clear(); marks(); };
+    for (const group of [...new Set(Object.values(BADGES.LIST).map((d) => d.group))]) {
+      const grid = el('div', 'ga-grid'); grid.style.cssText = 'margin-bottom:24px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))'; box.append(el('h3', '', group), grid);
+      for (const [key, d] of Object.entries(BADGES.LIST)) if (d.group === group) { go.view(card(grid, d.name, d.about, () => { if (!worn.delete(key)) worn.add(key); marks(); }), 116, (g, w, h, t) => { BADGES.draw(g, key, Math.round(w / 2 - 62), 10, 96, { t, n: NUM[key] }); BADGES.draw(g, key, Math.round(w / 2 + 44), 82, 24, { t, n: NUM[key] }); }); cards.push([key, grid.lastElementChild]); }
+    }
+    marks(); return go.stop;
+  });
+
   // ---- props ----
   TEST.add('art/props', (box) => {
     const go = studio(box); bar(box, 'size', 'theme', 'speed'); const grid = el('div', 'ga-grid'); box.append(grid);

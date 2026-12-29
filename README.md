@@ -4,7 +4,7 @@ A home virtual tabletop: the TV shows the map, phones and tablets are the player
 
 ## Play
 1. `npm ci`, then `npm start` (or double-click `Start Table Cast.cmd` on Windows).
-2. On the TV or a computer, open the address it prints and choose **Start on this TV**.
+2. On the TV or a computer, open the address it prints and choose **This is the TV**.
 3. Players scan the big QR code. One person scans the small one to be the dungeon master.
 
 `PORT` (default 3700) sets the port and `TC_DATA` (default `./data`) the folder for saved games.

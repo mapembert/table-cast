@@ -6,6 +6,8 @@ const TABS = [
     ['agents', 'Subagents', 'Tap an agent to see its features and leave notes for it.'],
     ['roadmap', 'Roadmap', 'Every feature, and the agent that builds it.'],
     ['classes', 'Starting classes', 'Pick the four heroes the Art agent draws first. The other eight come with feature 34.']]],
+  ['try', 'Try it', [
+    ['devices', 'Try it', 'The real game on several devices at once. Start a game on one, bring the others in, and play everybody yourself.']]],
   ['play', 'Play tests', [
     ['comments', 'Comments', 'What the dungeon master, the players and the TV watcher said after each round.'],
     ['improved', 'Improvements', 'What changed because of it, round by round.']]],
@@ -14,6 +16,8 @@ const TABS = [
     ['players', 'Players', 'Every hero class, standing, walking, attacking, hurt and down.', 'Fighter, Rogue, Wizard, Cleric'],
     ['monsters', 'Monsters', 'Every monster, with the same moves as the heroes.', 'Goblin, Skeleton, Ogre'],
     ['map', 'Map art', 'The ground the game is played on.', 'Floors, Walls, Doors open and closed, Rubble and water'],
+    ['indicators', 'Indicators', 'The ring under a hero, a monster or a mini. Bigger creatures get a bigger ring.', 'Elven, Druid and more, in four sizes'],
+    ['badges', 'Badges', 'What is going on with a creature. Tap a badge to put it on the creatures above, tap again to take it off.', 'Conditions, Sneaking, Wounds, Damage and more'],
     ['props', 'Props', 'Decoration placed on the map.', 'Torches, Chests, Barrels, Tombs and more'],
     ['effects', 'Effects', 'What an attack or spell looks like on the board.', 'Slash, Stab, Smash, Arrow, Fire, Frost, Magic, Holy, Heal, Guard, Miss']]],
   ['map', 'Map and TV', [
@@ -33,7 +37,7 @@ const TABS = [
 const TEST = window.TEST = (() => {
   const $ = (s) => document.querySelector(s), fills = {}, notes = { get: () => '', set() {}, flush: async () => true };
   // ---- what changed: a tab flashes when its files do, and says New until it is opened ----
-  const FILES = { plan: ['ROADMAP.md', 'test.html', 'test.js', 'test.css'], play: ['PLAYTESTS.md'], art: ['splash.js', 'splash.css', 'sprites.js', 'test-art.js'], map: ['maps.js', 'map.js', 'tv.html', 'tv.js', 'tv.css', 'test-map.js'], sound: ['audio.js', 'test-sound.js'], phone: ['index.html', 'phone.js', 'phone.css', 'test-phone.js'], dm: ['dm.html', 'dm.js', 'dm.css', 'test-dm.js'] };
+  const FILES = { plan: ['ROADMAP.md', 'test.html', 'test.js', 'test.css'], try: ['test-table.js', 'device.js'], play: ['PLAYTESTS.md'], art: ['splash.js', 'splash.css', 'sprites.js', 'rings.js', 'rings-elves.js', 'rings-nature.js', 'rings-war.js', 'badges.js', 'test-art.js'], map: ['maps.js', 'map.js', 'tv.html', 'tv.js', 'tv.css', 'test-map.js'], sound: ['audio.js', 'test-sound.js'], phone: ['looks.js', 'index.html', 'phone.js', 'phone.css', 'ui.js', 'ui.css', 'test-phone.js'], dm: ['looks.js', 'dm.html', 'dm.js', 'dm.css', 'mapedit.js', 'ui.js', 'ui.css', 'test-dm.js'] };
   const SEEN = 'tc-seen', title = document.title; let loaded = null, live = null, before = null, seen = null, leaving = false;
   const read = async () => { const r = await fetch('/changes', { cache: 'no-store' }); if (!r.ok) throw 0; const o = await r.json(); return Object.fromEntries(Object.entries(FILES).map(([t, l]) => [t, l.map((f) => o[f] || 0).join()])); };
   const isNew = (t) => !!seen && !!live && live[t] !== seen[t];

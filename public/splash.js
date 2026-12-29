@@ -132,7 +132,7 @@ window.SPLASH = (() => {
     scene.setAttribute('aria-hidden', 'true'); h1.setAttribute('aria-label', 'Table Cast'); h1.append(name); start.append(startSay, links);
     const words = (title, text, id) => { const s = mk('span', 'splash-words'), b = mk('b', '', title), p = mk('span', '', text); if (id) { b.id = id; p.id = id + '-help'; } s.append(b, p); return s; };
     const way = (href, pic, title, text) => { const a = mk('a', 'splash-card'); a.href = href; a.append(icon(pic), words(title, text)); links.append(a); return a; };
-    const tv = way('tv', 'tv', 'Start on this TV', 'Shows the map and a code to join.'), dm = way('dm', 'dm', 'Be the dungeon master', 'Runs the game from this device.');
+    const tv = way('tv?pick', 'tv', 'This is the TV', 'Start a game here, or show one that is on.'), dm = way('dm', 'dm', 'Be the dungeon master', 'Runs the game from this device.');
     const form = mk('form', 'splash-card splash-form'), row = mk('div', 'splash-row'), input = mk('input', 'splash-code'), go = mk('button', 'splash-go', 'Join'), msg = mk('p', 'splash-msg'), id = 'splash-join';
     form.noValidate = true; Object.assign(input, { type: 'text', inputMode: 'numeric', maxLength: 4, autocomplete: 'off', name: 'code', placeholder: '––––', enterKeyHint: 'go' }); input.setAttribute('pattern', '[0-9]*'); input.setAttribute('aria-labelledby', id); input.setAttribute('aria-describedby', id + '-help'); msg.setAttribute('role', 'alert'); go.type = 'submit';
     const top = mk('div', 'splash-top'); top.append(icon('join'), words('Join a game', 'Type the 4 digits shown on the TV or by the dungeon master.', id)); row.append(input, go); form.append(top, row, msg); join.append(joinSay, form); ways.append(start, join);

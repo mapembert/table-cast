@@ -6,7 +6,7 @@ h1, h2 { font-family: Georgia, 'Times New Roman', serif; line-height: 1.1; } but
 .screen { position: fixed; top: 0; right: 0; bottom: 0; left: 0; padding: 3.4vh 3.4vw; }
 .begin, .pad, .wait, .lobby { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: radial-gradient(ellipse at 50% 35%, #2b2d3a, var(--bg) 70%); }
 .begin > * + *, .pad > * + * { margin-top: calc(2 * var(--u)); } .begin h1 { font-size: calc(8 * var(--u)); color: var(--gold); } .pad h1, .wait h1 { font-size: calc(5 * var(--u)); } .note { font-size: calc(2.6 * var(--u)); color: var(--soft); }
-.begin button { font-size: calc(3 * var(--u)); min-width: calc(40 * var(--u)); min-height: calc(7 * var(--u)); border-radius: calc(1.2 * var(--u)); border: calc(.25 * var(--u)) solid var(--line); background: var(--panel); }
+.begin button { font-size: calc(3 * var(--u)); min-width: calc(40 * var(--u)); min-height: calc(7 * var(--u)); border-radius: calc(1.2 * var(--u)); border: calc(.25 * var(--u)) solid var(--line); background: var(--panel); } .begin.full > * + * { margin-top: calc(1.1 * var(--u)); } .begin.full h1 { font-size: calc(6 * var(--u)); } .begin.full .face { width: calc(7.5 * var(--u)); height: calc(7.5 * var(--u)); } .begin.full button { min-height: calc(6 * var(--u)); }
 button:focus { outline: calc(.5 * var(--u)) solid #fff; outline-offset: calc(.3 * var(--u)); } .begin button:focus, .keys button:focus, .bar button:focus { background: var(--gold); color: #17181e; border-color: var(--gold); }
 .row { display: flex; justify-content: center; } .faces .face { width: calc(10 * var(--u)); height: calc(10 * var(--u)); margin: 0 calc(1 * var(--u)); }
 .face { flex: none; border-radius: 50%; overflow: hidden; background: #0e0f14; border: calc(.35 * var(--u)) solid var(--c, #888); } .face canvas { display: block; width: 100% !important; height: 100% !important; } .face i { display: flex; align-items: center; justify-content: center; height: 100%; font-style: normal; font-weight: 800; color: var(--c); font-size: calc(2.4 * var(--u)); }
@@ -52,6 +52,11 @@ aside { display: flex; flex-direction: column; min-height: 0; min-width: 0; } as
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 .dice .what { white-space: normal; overflow: visible; max-width: calc(52 * var(--u)); } .dice .sum { max-width: calc(60 * var(--u)); } .dice.bad .end { color: #ff8a75; } .feed { max-width: 96%; }
 .dice .sum { white-space: normal; } aside h2 { gap: calc(.8 * var(--u)); font-size: calc(2.5 * var(--u)); white-space: nowrap; }
-.mid > small { display: block; font-size: .72em; line-height: 1.1; color: var(--soft); } .mid > small:empty { display: none; } .unit.on .mid > small { color: #4b3c10; }
+.mid > small { display: block; font-size: .72em; line-height: 1.1; color: var(--soft); } .mid > small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mid > small:empty { display: none; } .unit.on .mid > small { color: #4b3c10; }
 .dice:not(.set) .sum { visibility: hidden; }
 .unit.safe.down > span { background: #2c6b45; }
+/* what the DM hides */
+.game.noparty { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); } .noparty aside, .notitle header { display: none; }
+
+/* the shape to measure */
+.ruler { position: fixed; z-index: 60; inset: 0; display: grid; place-items: center; background: #0d0e13; } .ruler div { background-color: #ffd35c; background-image: linear-gradient(to right, rgba(20,20,30,.55) 1px, transparent 1px), linear-gradient(to bottom, rgba(20,20,30,.55) 1px, transparent 1px); } .ruler p { position: absolute; bottom: 1vh; left: 0; right: 0; text-align: center; font-size: calc(2.2 * var(--u)); }

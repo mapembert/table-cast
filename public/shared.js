@@ -49,8 +49,8 @@
           act('shortbow', 'Shortbow', 'ranged', 16, { hit: 5, dmg: '1d6+3', dmgType: 'piercing', sneak: '1d6', fx: 'arrow', vex: true, text: 'Shoot up to 80 feet. Vex and Sneak Attack work here too. Longer shots and counting arrows are left out.' }),
           act('dagger', 'Throw dagger', 'ranged', 4, { hit: 5, dmg: '1d4+3', dmgType: 'piercing', uses: 2, sneak: '1d6', fx: 'stab', light: true, text: 'Throw it up to 20 feet. Sneak Attack works here too.' }),
           act('second', 'Second blade', 'melee', 1, { hit: 5, dmg: '1d4', dmgType: 'piercing', sneak: '1d6', bonus: true, off: true, fx: 'stab', text: 'A bonus stab with a dagger, after an attack with the shortsword or a dagger. A second chance for Sneak Attack, if the first attack did not use it.' }),
-          act('hide', 'Hide', 'self', 0, { fx: 'guard', text: 'Where no enemy can see you: a Stealth check of 15. Then your next attack has advantage, and attacks on you have disadvantage. Hide before a fight, and you also roll for your turn with advantage.' }),
-          ...basics(),
+          act('hide', 'Hide', 'self', 0, { bonus: true, fx: 'guard', text: 'Cunning Action, a bonus action. Where no enemy can see you: a Stealth check of 15. Then your next attack has advantage, and attacks on you have disadvantage. Hide before a fight, and you also roll for your turn with advantage.' }),
+          ...basics().map((a) => (a.key === 'dash' || a.key === 'disengage' ? { ...a, bonus: true, text: 'Cunning Action: ' + (a.key === 'dash' ? 'use your bonus action to run. You get your full speed again this turn.' : 'use your bonus action to step back with care. Enemies cannot strike you as you walk away this turn.') } : a)),
         ],
       },
       wizard: {
@@ -101,8 +101,92 @@
     SKILLS: { Acrobatics: 'dex', 'Animal Handling': 'wis', Arcana: 'int', Athletics: 'str', Deception: 'cha', History: 'int', Insight: 'wis', Intimidation: 'cha', Investigation: 'int',
       Medicine: 'wis', Nature: 'int', Perception: 'wis', Performance: 'cha', Persuasion: 'cha', Religion: 'int', 'Sleight of Hand': 'dex', Stealth: 'dex', Survival: 'wis' },
     PROF: 2,
+    // The two saving throws each class is good at (SRD 5.2.1), and what a hero adds to one.
+    SAVES: { fighter: ['str', 'con'], rogue: ['dex', 'int'], wizard: ['int', 'wis'], cleric: ['wis', 'cha'] },
+    save: (kind, k) => S.MOD(S.CLASSES[kind].abilities[k]) + (S.SAVES[kind].includes(k) ? S.PROF : 0),
+    // What a class can do at level 1, for the character sheet: only what this game really does.
+    FEATURES: {
+      fighter: [['Fighting Style: Defense', '+1 armor in heavy mail. It is in your number already.'], ['Second Wind', 'Heal 1d10+1 as a bonus action.'], ['Weapon Mastery', 'Greatsword: Graze. Flail: Sap. Javelin: Slow.']],
+      rogue: [['Expertise', 'Sleight of Hand and Stealth count your bonus twice.'], ['Sneak Attack', '1d6 more, once a turn, with advantage or with a friend next to the target.'], ['Weapon Mastery', 'Shortsword and shortbow: Vex.'], ['Cunning Action', 'Hide, Dash and Disengage are bonus actions here.']],
+      wizard: [['Spellcasting', 'Intelligence. Big spells share your spell slots.'], ['Arcane Recovery', 'Once a day, a short rest gives a spell slot back.'], ['Mage Armor', 'Cast this morning. It is in your armor already.']],
+      cleric: [['Spellcasting', 'Wisdom. Big spells share your spell slots.'], ['First aid', 'Good at Medicine: Help steadies a friend who is dying.']],
+    },
     // What a hero or monster adds to a skill. Expertise counts the bonus twice.
     skill: (kind, k) => S.MOD(kind.abilities[S.SKILLS[k]]) + ((kind.skills || []).includes(k) ? S.PROF * ((kind.expert || []).includes(k) ? 2 : 1) : 0),
+    MODES: ['free', 'steps', 'together', 'freeze'], // how the party moves while exploring. steps: everybody says it first, and the DM lets it happen a step at a time
+    // What a hero can do besides fighting: the actions of SRD 5.2.1, with the player's own words. The DM decides what comes of it. skills: what the DM will most likely ask for.
+    // What the DM puts on the map for themselves. Only a trap does something: a hero who walks onto it stops, and the DM decides.
+    // The ring under a creature: every key of rings-*.js, the mist, or none. RINGFOR: what a class or monster starts with.
+    PINGS: { look: ['Look here', '#ffd35c', ''], danger: ['Danger', '#ff5a45', '!'], go: ['Go here', '#58d68d', '+'], odd: ['Something odd', '#c79bff', '?'] }, // what the DM can point with: name, color, sign in the middle
+    RINGS: ['elven', 'wizard', 'cleric', 'bard', 'dwarven', 'druid', 'ranger', 'beast', 'frost', 'tide', 'fighter', 'rogue', 'flame', 'bones', 'dragon', 'mist', 'none'],
+    RINGFOR: { fighter: 'fighter', rogue: 'rogue', wizard: 'wizard', cleric: 'cleric', goblin: 'flame', skeleton: 'bones', ogre: 'beast' },
+    // The badges of badges.js that somebody can put on a creature. SECRET: signs only the DM sees. The rest of them the game shows by itself, see game.js.
+    BADGES: ['blinded', 'charmed', 'deafened', 'exhausted', 'frightened', 'grappled', 'incapacitated', 'invisible', 'paralyzed', 'petrified', 'poisoned', 'prone', 'restrained', 'stunned', 'unconscious', 'burning', 'bleeding', 'frozen', 'slowed', 'cursed', 'weakened', 'silenced', 'exposed', 'surprised', 'dying', 'dead', 'marked', 'blessed', 'shielded', 'dodging', 'hasted', 'helped', 'inspired', 'raging', 'healing', 'stable', 'resist', 'lucky', 'strong', 'sneaking', 'focused', 'waiting', 'flying', 'swimming', 'climbing', 'changed', 'torch', 'big', 'small', 'ready', 'talk', 'scratched', 'bloodied', 'nearly', 'leader', 'boss', 'quest', 'friend', 'loot', 'key'],
+    SECRET: ['leader', 'boss', 'quest', 'friend', 'loot', 'key'], WOUNDS: ['nearly', 'bloodied', 'scratched'],
+    MARKS: { trap: ['Trap', '#ff6b52'], secret: ['Secret', '#c08bff'], lever: ['Mechanism', '#4fd1c5'], note: ['Note', '#ffd35c'] },
+    DEEDS: [
+      { key: 'search', name: 'Search', hint: 'Look, listen or feel for something', skills: ['Perception', 'Insight', 'Medicine', 'Survival'] },
+      { key: 'study', name: 'Study', hint: 'Work something out, or remember what you know', skills: ['Investigation', 'Arcana', 'History', 'Nature', 'Religion'] },
+      { key: 'influence', name: 'Influence', hint: 'Talk somebody into something', skills: ['Persuasion', 'Deception', 'Intimidation', 'Performance', 'Animal Handling'] },
+      { key: 'utilize', name: 'Utilize', hint: 'Use an object or a tool', skills: ['Sleight of Hand', 'Investigation', 'Athletics'] },
+      { key: 'assist', name: 'Help', hint: 'Help a friend with what they are doing', skills: ['Perception', 'Investigation', 'Athletics', 'Medicine'] },
+      { key: 'ready', name: 'Ready', hint: 'Wait for something, then act', skills: ['Perception'] },
+      { key: 'other', name: 'Something else', hint: 'Anything you can think of', skills: ['Athletics', 'Acrobatics', 'Sleight of Hand', 'Stealth'] },
+      { key: 'say', name: 'Say', hint: 'Only talk. It costs nothing', skills: ['Persuasion', 'Deception', 'Insight'], free: true }],
+    // Quarter turns to the right. spin: a square of a map of w by h. spinRows: rows of characters. spinMask: the blackout of a map from a picture.
+    spin(x, y, w, h, q) { for (; q > 0; q--) { [x, y] = [h - 1 - y, x]; [w, h] = [h, w]; } return [x, y]; },
+    spinRows(rows, q) { for (; q > 0; q--) { const old = rows, h = old.length, w = Math.max(0, ...old.map((r) => r.length)); rows = Array.from({ length: w }, (_, y) => { let r = ''; for (let x = 0; x < h; x++) r += old[h - 1 - x][y] || ' '; return r; }); } return rows; },
+    spinMask(mask, q) { return q ? this.spinRows(mask.map((r) => [...r].map((c) => parseInt(c, 16).toString(2).padStart(4, '0')).join('')), q).map((r) => r.replace(/.{4}/g, (c) => parseInt(c, 2).toString(16))) : mask; },
+    // A map from a picture. mask: 4 rows for each square, a hex digit for each square in it: the 4 quarter squares from left to right, 1 is uncovered.
+    // A square can be walked on when at least half of it is uncovered. marks: { 'x,y': '+' door or '~' slow ground }.
+    picTiles(mask, w, h, marks = {}) {
+      const bits = (c) => { const n = parseInt(c, 16); return (n & 1) + (n >> 1 & 1) + (n >> 2 & 1) + (n >> 3 & 1); };
+      return Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_2, x) => { let n = 0; for (let i = 0; i < 4; i++) n += bits(mask[y * 4 + i][x]); return n < 8 ? '#' : marks[x + ',' + y] || '.'; }).join(''));
+    },
+    // A round brush of `size` squares from a to b (in squares). hit(x, y) gets every quarter square under it.
+    dab(w, h, a, b, size, hit) {
+      const R = size * 2, m = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 4 / 0.7));
+      for (let i = 0; i <= m; i++) { const px = (a[0] + (b[0] - a[0]) * i / m) * 4, py = (a[1] + (b[1] - a[1]) * i / m) * 4; for (let y = Math.max(0, Math.floor(py - R)); y <= Math.min(h * 4 - 1, py + R); y++) for (let x = Math.max(0, Math.floor(px - R)); x <= Math.min(w * 4 - 1, px + R); x++) if (Math.hypot(x + 0.5 - px, y + 0.5 - py) <= R || (x === Math.floor(px) && y === Math.floor(py))) hit(x, y); }
+    },
+    // Where the heroes begin: the squares closest to the start, by walking.
+    picSpawns(tiles, start) {
+      const at = (x, y) => (tiles[y] || '')[x], ok = (x, y) => at(x, y) === '.' || at(x, y) === '~'; let first = start && ok(...start) ? start : null;
+      for (let y = 0; y < tiles.length && !first; y++) for (let x = 0; x < tiles[y].length && !first; x++) if (ok(x, y)) first = [x, y]; if (!first) return [];
+      const seen = new Set([String(first)]), l = [first]; for (let i = 0; i < l.length && l.length < 6; i++) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const p = [l[i][0] + dx, l[i][1] + dy]; if (l.length < 6 && ok(...p) && !seen.has(String(p))) { seen.add(String(p)); l.push(p); } }
+      return l;
+    },
+    HITDIE: { fighter: 10, rogue: 8, wizard: 6, cleric: 8 }, // one at level 1, spent in a short rest
+    INTENTS: ['Look around', 'Listen', 'Sneak', 'Search', 'Guard'], // quick words for what a hero is up to
+    // One step of a planned turn, in words, and its kind for the color.
+    stepWords(t, x, name) {
+      const a = x.k === 'use' && ((t.side === 'monster' ? this.MONSTERS : this.CLASSES)[t.kind].actions.find((q) => q.key === x.key) || { name: '?' });
+      if (x.k === 'do') { const q = this.DEEDS.find((y) => y.key === x.key) || { name: '?' }; return { kind: 'do', text: q.free && x.text ? `“${x.text}”` : q.name + (x.text ? `: “${x.text}”` : '') }; }
+      if (x.k === 'move') return { kind: 'walk', text: `Walk${x.cost ? ' ' + x.cost + (x.cost === 1 ? ' square' : ' squares') : ''}` }; if (x.k === 'door') return { kind: 'door', text: x.bad ? 'The door' : x.open ? 'Open the door' : 'Close the door' };
+      return { kind: a.type === 'heal' || a.type === 'help' ? 'help' : a.type === 'self' ? 'self' : 'hit', text: a.name + (a.type === 'self' || a.range === 0 ? '' : a.type === 'heal' || a.type === 'help' ? ` on ${x.target ? name(x.target) : t.name}` : `: ${name(x.target)}`), bonus: !!a.bonus };
+    },
+    STEPBAD: { far: 'Too far', blocked: 'Something is in the way', used: 'Already used', down: 'Already down', path: 'That path does not work from here', hush: 'The DM is looking at something', no: 'Not possible', turn: 'Not possible', bad: 'Not possible' },
+    // Why a planned step cannot work, said for that kind of step. It counts from where the step before it ends.
+    stepWhy(x, code = x.bad) {
+      const own = { move: { far: 'Not enough squares left', blocked: 'That square is taken, or there is no way to it', path: 'The chosen squares no longer join up', no: 'Already standing there' }, use: { far: 'Too far away from there', blocked: 'Something is in the way from there', used: 'Already used', down: 'They are already down' }, door: { far: 'Too far from the door', blocked: 'Somebody is in the doorway' }, do: { used: 'The action is already used' } }[x.k];
+      return (own && own[code]) || this.STEPBAD[code] || 'Not possible';
+    },
+    // Walking, counted the same way by the server and the pages. o = { open(x, y), wall(x, y): an enemy stands there, price(x, y): 1, or 2 on rubble }.
+    // One step from [x, y]: into an open square, never past a corner.
+    canStep: (o, [x, y], [a, b]) => Math.max(Math.abs(a - x), Math.abs(b - y)) === 1 && o.open(a, b) && !o.wall(a, b) && (a === x || b === y || (o.open(a, y) && o.open(x, b))),
+    // The squares around [x, y] that can be the next one of a path, with `left` steps to go.
+    around(o, [x, y], left) { const l = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && this.canStep(o, [x, y], [x + dx, y + dy]) && o.price(x + dx, y + dy) <= left) l.push([x + dx, y + dy]); return l; },
+    // How much of a path chosen square by square works from `from`: { n: good squares, cost }.
+    follow(o, from, via, left = Infinity) { let n = 0, cost = 0, at = from; for (const c of via) { if (!this.canStep(o, at, c) || cost + o.price(...c) > left) break; cost += o.price(...c); n++; at = c; } return { n, cost }; },
+    // The most direct of the shortest ways from a to b, both included. cost(x, y): the least steps from a, or undefined. First the fewest diagonals, then the closest to the straight line.
+    direct(o, a, b, cost) {
+      if (cost(...b) === undefined) return []; const ux = b[0] - a[0], uy = b[1] - a[1], n = Math.hypot(ux, uy) || 1, off = (x, y) => Math.abs((x - a[0]) * uy - (y - a[1]) * ux) / n, best = new Map([[a.join(), { diag: 0, off: 0, from: null, at: a }]]), layers = new Map(), seen = new Set([b.join()]), todo = [b];
+      while (todo.length) { const [x, y] = todo.pop(), c = cost(x, y); if (x === a[0] && y === a[1]) continue; if (!layers.has(c)) layers.set(c, []); layers.get(c).push([x, y]); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const p = [x + dx, y + dy], k = p.join(); if ((dx || dy) && !seen.has(k) && cost(...p) === c - o.price(x, y) && this.canStep(o, p, [x, y])) { seen.add(k); todo.push(p); } } }
+      for (const c of [...layers.keys()].sort((p, q) => p - q)) for (const [x, y] of layers.get(c)) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const p = [x + dx, y + dy], from = (dx || dy) && best.get(p.join()); if (!from || cost(...p) !== c - o.price(x, y) || !this.canStep(o, p, [x, y])) continue;
+        const w = { diag: from.diag + (dx && dy ? 1 : 0), off: from.off + off(x, y), from, at: [x, y] }, old = best.get(x + ',' + y); if (!old || w.diag < old.diag || (w.diag === old.diag && w.off < old.off - 1e-9)) best.set(x + ',' + y, w);
+      }
+      const way = []; for (let p = best.get(b.join()); p; p = p.from) way.unshift(p.at); return way;
+    },
     CHEERS: ['You can do it!', 'Behind you!', 'Avenge me!'], // from a hero who is out of the fight
     FX: ['slash', 'stab', 'smash', 'arrow', 'fire', 'frost', 'magic', 'holy', 'heal', 'guard'],
     // Does somebody on square c stand between a and b? That is half cover: +2 armor.
