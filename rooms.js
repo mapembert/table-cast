@@ -49,7 +49,7 @@ const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(typeof o === 's
 
 // Somebody with a seat, p: { role: 'hero'|'dm'|'tv', id, tok, ws, sent } and for heroes name, cls, color.
 class Room {
-  constructor(code) { Object.assign(this, { code, name: '', screen: { ...SCREEN }, key: null, dm: null, maps: [], tvs: [], heroes: [], nextId: 1, used: Date.now(), game: null, good: null, fails: 0, failAt: 0, timer: null, seen: '', log: [], names: {} }); this.newKey(); }
+  constructor(code) { Object.assign(this, { code, name: '', screen: { ...SCREEN }, key: null, mark: newTok() /* says which game made a map; never sent to a page */, dm: null, maps: [], tvs: [], heroes: [], nextId: 1, used: Date.now(), game: null, good: null, fails: 0, failAt: 0, timer: null, seen: '', log: [], names: {} }); this.newKey(); }
 
   get people() { return [...this.heroes, ...(this.dm ? [this.dm] : []), ...this.tvs]; }
   get busy() { return this.people.some((p) => p.ws); }
@@ -117,12 +117,17 @@ class Room {
 
   // ---- maps from pictures, see pictures.js ----
   mapSet() { const o = { ...MAPS }; for (const id of this.maps) { const m = PICS.get(id); if (m) o[id] = m; } return o; }
-  mapList() { return [...Object.values(MAPS).map((m) => ({ id: m.id, name: m.name, w: m.w, h: m.h, ready: true })), ...this.maps.map((id) => PICS.get(id)).filter(Boolean).map((m) => ({ id: m.id, key: m.key, name: m.name, w: m.w, h: m.h, img: m.pic.img, ready: m.floor >= 12 }))].map((m) => ({ ...m, ...(this.here === m.id ? { here: true } : {}) })); }
+  mapList() { return [...Object.values(MAPS).map((m) => ({ id: m.id, name: m.name, w: m.w, h: m.h, ready: true })), ...this.maps.map((id) => PICS.get(id)).filter(Boolean).map((m) => ({ id: m.id, key: m.key, name: m.name, w: m.w, h: m.h, img: m.pic.img, ready: m.floor >= 12, ...(PICS.about(m.id).home === this.mark ? { mine: true, open: PICS.about(m.id).open } : {}) })), ...PICS.open().filter((id) => !this.maps.includes(id)).map((id) => PICS.get(id)).map((m) => ({ id: m.id, key: m.key, name: m.name, w: m.w, h: m.h, img: m.pic.img, ready: true, shared: true }))].map((m) => ({ ...m, ...(this.here === m.id ? { here: true } : {}) })); }
   get here() { return (this.game && this.game.d && this.game.d.map) || MAP; }
+  // The DM changed a map of another game: this game goes on with its own copy.
+  mapCopied(from, to) {
+    if (this.here === from && !PICS.get(to).floor) return; this.maps = this.maps.map((x) => (x === from ? to : x)); this.play((g) => { if (g.d.map === from) g.d.map = to; if (g.d.away && g.d.away[from]) { g.d.away[to] = g.d.away[from]; delete g.d.away[from]; } });
+  }
   mayAdd() { return this.maps.length < MAX.maps; }
   mapSaved(id, was) { // was: the map before it was changed
     const q = was ? ((PICS.get(id).pic.turn || 0) - (was.pic.turn || 0) + 4) % 4 : 0;
-    if (!this.maps.includes(id)) this.maps.push(id); for (const r of rooms.values()) if (r.maps.includes(id)) { if (r.here === id) { if (q && r.screen.at) { const [x, y] = S.spin(r.screen.at[0] - 0.5, r.screen.at[1] - 0.5, was.w, was.h, q); r.screen = { ...r.screen, at: [x + 0.5, y + 0.5].map((v) => Math.max(0, Math.min(100, v))) }; } r.play((g) => { if (PICS.get(id).floor) g.redraw(r.mapSet()); }); r.deliver(); } r.changed(); } }
+    if (!this.maps.includes(id)) this.maps.push(id); for (const r of rooms.values()) if (r.maps.includes(id)) { if (r.here === id) { if (q && r.screen.at) { const [x, y] = S.spin(r.screen.at[0] - 0.5, r.screen.at[1] - 0.5, was.w, was.h, q); r.screen = { ...r.screen, at: [x + 0.5, y + 0.5].map((v) => Math.max(0, Math.min(100, v))) }; } r.play((g) => { if (PICS.get(id).floor) g.redraw(r.mapSet()); }); r.deliver(); } r.changed(); }
+    for (const r of rooms.values()) if (r !== this && r.dm && r.dm.ws) r.tell(); } // it is in their list too
   // The middle of the whole map ('all': of a picture, what is uncovered) or of what the heroes have seen ('seen'), in squares.
   middle(what) {
     const map = this.mapSet()[this.here]; if (!map) return null; const seen = (this.game && this.game.d && this.game.d.seen) || [], b = [1e9, 1e9, -1, -1];
@@ -132,8 +137,10 @@ class Room {
   map(m) {
     if (m.do === 'add') { if (!PICS.get(m.id)) return 'bad'; if (!this.maps.includes(m.id)) { if (!this.mayAdd()) return 'full'; this.maps.push(m.id); } return void this.changed(); }
     if (m.do === 'remove') { if (!this.maps.includes(m.id)) return 'bad'; if (this.here === m.id) return 'no'; this.maps = this.maps.filter((x) => x !== m.id); this.play((g) => { if (g.d.away) delete g.d.away[m.id]; }); return void this.changed(); }
+    if (m.do === 'share') { if (typeof m.on !== 'boolean' || !this.maps.includes(m.id) || PICS.about(m.id).home !== this.mark) return 'bad'; PICS.note(m.id, { open: m.on }); for (const r of rooms.values()) r.tell(); return; }
     if (m.do !== 'use') return 'bad'; const q = this.mapList().find((x) => x.id === m.id); if (!q || !q.ready) return 'bad';
-    const code = this.play((g) => g.travel(m.id, this.mapSet()) || null); if (code) return code; if (code === undefined) return 'bad';
+    if (q.shared) { if (!this.mayAdd()) return 'full'; this.maps.push(m.id); }
+    const code = this.play((g) => g.travel(m.id, this.mapSet()) || null); if (code || code === undefined) { if (q.shared) this.maps = this.maps.filter((x) => x !== m.id); return code || 'bad'; }
     if (this.screen.at) { const p = this.mapSet()[m.id].spawns[0]; this.screen = { ...this.screen, at: [p[0] + 0.5, p[1] + 0.5] }; } this.changed(); this.deliver(); return null;
   }
 
@@ -207,7 +214,7 @@ class Room {
   write() {
     clearTimeout(this.timer); this.timer = null; if (rooms.get(this.code) !== this) return;
     const game = this.play((g) => JSON.stringify(g.save())); if (game) this.good = { game, heroes: this.heroes.map((h) => h.id) };
-    const o = { v: 1, code: this.code, name: this.name, screen: this.screen, maps: this.maps, key: this.key, log: this.log, used: this.used, nextId: this.nextId, dm: this.dm && this.dm.tok, tvs: this.tvs.map((p) => p.tok), heroes: this.heroes.map(({ id, name, cls, color, tok }) => ({ id, name, cls, color, tok })) };
+    const o = { v: 1, code: this.code, name: this.name, screen: this.screen, maps: this.maps, mark: this.mark, key: this.key, log: this.log, used: this.used, nextId: this.nextId, dm: this.dm && this.dm.tok, tvs: this.tvs.map((p) => p.tok), heroes: this.heroes.map(({ id, name, cls, color, tok }) => ({ id, name, cls, color, tok })) };
     try {
       fs.mkdirSync(DIR, { recursive: true });
       fs.writeFileSync(this.file + '.tmp', JSON.stringify({ ...o, game: this.good ? { heroes: this.good.heroes, state: JSON.parse(this.good.game) } : null }));
@@ -226,6 +233,7 @@ class Room {
     const all = [o.dm, ...o.tvs, ...o.heroes.map((h) => h.tok)].filter(Boolean); if (new Set(all).size !== all.length || all.some((t) => tokens.has(t))) no();
     const r = new Room(o.code); keys.delete(r.key); keys.set(o.key, r);
     Object.assign(r, { name: cleanName(o.name, MAX.title), screen: { ...SCREEN, ...(screenOk(o.screen) ? o.screen : {}) }, maps: Array.isArray(o.maps) ? o.maps.filter((id) => PICS.get(id)).slice(0, MAX.maps) : [], key: o.key, used: o.used, nextId: o.nextId, dm: o.dm && { role: 'dm', id: 'dm', tok: o.dm, ws: null }, tvs: o.tvs.map((t) => ({ role: 'tv', id: null, tok: t, ws: null })), heroes: o.heroes.map(({ id, name, cls, color, tok: t }) => ({ role: 'hero', id, name, cls, color, tok: t, ws: null })) });
+    if (isStr(o.mark, tok)) r.mark = o.mark; else r.unmarked = true;
     for (const p of r.people) tokens.set(p.tok, { room: r, p });
     if (Array.isArray(o.log)) r.log = o.log.filter((l) => l && Number.isSafeInteger(l.n) && Number.isFinite(l.at) && typeof l.x === 'string' && ['move', 'turn', 'say'].includes(l.k)).slice(-MAX.log);
     if (o.game) try { r.game = r.revive(o.game.state, o.game.heroes); r.good = { game: JSON.stringify(o.game.state), heroes: o.game.heroes }; } catch (e) {
@@ -244,6 +252,7 @@ function loadAll() {
       console.error(`Skipped a damaged save, ${f}:`, e.message); try { fs.renameSync(path.join(DIR, f), path.join(DIR, f + '.bad')); } catch { /* still skipped */ }
     }
   }
+  for (const r of rooms.values()) if (r.unmarked) { delete r.unmarked; for (const id of r.maps) if (!PICS.about(id).home) try { PICS.note(id, { home: r.mark }); } catch { /* then it counts as somebody else's */ } r.save(); } // from before maps were shared
   if (rooms.size) console.log(`${rooms.size} saved room${rooms.size > 1 ? 's' : ''}`);
 }
 

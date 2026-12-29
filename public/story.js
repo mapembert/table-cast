@@ -51,6 +51,7 @@
       case 'mode': return `${b('You')} changed the mode: ${MODE[ev.mode] || ev.mode}`;
       case 'step': return ev.stop ? 'The party stops: something is there' : null;
       case 'undo': return `${b('You')} took back the last step`;
+      case 'offer': return `${who} is about to walk away from ${ev.who.map(n).join(' and ')}, who may strike`;
       case 'plan': return ev.what === 'held' ? `${who} stopped on a trap, so the rest waits` : ev.what === 'seen' ? `${who}: somebody new came into view, so the rest waits` : ev.what === 'stop' ? `${who}: a step did not work (${(S.STEPBAD[ev.code] || 'not possible').toLowerCase()})` : null;
       default: return null;
     }
@@ -96,7 +97,6 @@
       case 'fight': return `${n(m.id)} ${m.on ? 'is in the fight' : 'stays out of the fight'}`;
       case 'order': return `${me} moved ${n(m.id)} in the turn order`;
       case 'grant': return m.on ? `${me} gave ${n(m.id)} ${m.on === 'adv' ? 'advantage' : 'disadvantage'} on the next attack${m.why ? `: ${m.why}` : ''}` : `${me} took back what you gave ${n(m.id)} for the next attack`;
-      case 'move': { const l = o.strikers ? o.strikers(m.id) : []; return l.length ? `${n(m.id)} is about to walk away from ${l.map(b).join(' and ')}, who may strike` : null; }
       case 'foes': return m.fixed ? 'Enemies take the usual number for the turn order now' : 'Enemies roll for the turn order now';
       case 'plans': return m.on ? 'Players say their turn first now' : 'Players act by themselves now';
       case 'mark': return m.k != null ? `${me} changed ${b(was.mark || m.name || 'a mark')}` : `${me} placed ${b(m.name || (S.MARKS[m.kind] || ['a mark'])[0])}`;

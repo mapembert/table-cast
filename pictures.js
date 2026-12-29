@@ -9,6 +9,7 @@ const MAX = { image: 16e6, info: 600000, total: 1e9, side: 100, px: 20000, ...JS
 const HEX = /^[0-9a-f]{32}$/, IMG = /^[0-9a-f]{32}\.(jpg|png|webp)$/, TYPE = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 const kindOf = (b) => (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? 'jpg' : b.length > 8 && b.toString('latin1', 1, 4) === 'PNG' && b[0] === 0x89 ? 'png' : b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP' ? 'webp' : null);
 const newId = () => crypto.randomBytes(16).toString('hex');
+const info = new Map(); // id -> { home: which game made it (a hash, never sent to a page), open: every game on this server may play it }
 const defs = new Map(); // id -> the map as the rules and the pages want it
 
 function write(name, data) { fs.mkdirSync(DIR, { recursive: true }); const f = path.join(DIR, name); fs.writeFileSync(f + '.tmp', data); fs.renameSync(f + '.tmp', f); }
@@ -33,12 +34,23 @@ const finish = (id, rev, m) => ({ id, rev, key: `p${id}-${rev}`, ...m });
 
 function get(id) {
   if (!HEX.test(String(id))) return null; if (defs.has(id)) return defs.get(id);
-  try { const o = JSON.parse(fs.readFileSync(path.join(DIR, id + '.json'), 'utf8')), m = build(o); if (!m || !Number.isInteger(o.rev)) return null; const d = finish(id, o.rev, m); defs.set(id, d); return d; } catch { return null; }
+  try { const o = JSON.parse(fs.readFileSync(path.join(DIR, id + '.json'), 'utf8')), m = build(o); if (!m || !Number.isInteger(o.rev)) return null; const d = finish(id, o.rev, m); defs.set(id, d); info.set(id, { home: typeof o.home === 'string' ? o.home : '', open: o.open !== false }); return d; } catch { return null; }
 }
-function save(o) { // returns the map, or an error word
+const about = (id) => (get(id) && info.get(id)) || { home: '', open: false };
+// The ids of all maps that are ready to play and not kept private. The folder is looked at again now and then: somebody may have put files there.
+let listed = [], looked = 0;
+function open() {
+  if (Date.now() - looked > 5000) { looked = Date.now(); try { listed = fs.readdirSync(DIR).filter((f) => /^[0-9a-f]{32}\.json$/.test(f)).map((f) => f.slice(0, 32)); } catch { listed = []; } }
+  return listed.filter((id) => { const m = get(id); return m && m.floor >= 12 && info.get(id).open; }).sort((a, b) => get(a).name.localeCompare(get(b).name)).slice(0, 100);
+}
+function note(id, more) { // changes what is known about a map, not the map
+  if (!get(id)) return; const q = { ...info.get(id), ...more }, o = JSON.parse(fs.readFileSync(path.join(DIR, id + '.json'), 'utf8')); write(id + '.json', JSON.stringify({ ...o, ...q })); info.set(id, q);
+}
+function save(o, home) { // returns the map, or an error word
   const m = build(o); if (!m) return 'bad'; if (!fs.existsSync(path.join(DIR, o.img))) return 'picture';
   const old = o.id ? get(o.id) : null; if (o.id && !old) return 'bad'; const id = old ? old.id : newId(), rev = old ? old.rev + 1 : 1, p = m.pic;
-  write(id + '.json', JSON.stringify({ rev, name: m.name, img: p.img, iw: p.iw, ih: p.ih, grid: { x: p.x, y: p.y, s: p.s }, lines: p.lines, mask: o.mask, marks: o.marks || {}, start: o.start || null, turn: p.turn || 0 }));
+  const q = old ? info.get(id) : { home, open: true }; info.set(id, q); looked = 0;
+  write(id + '.json', JSON.stringify({ ...q, rev, name: m.name, img: p.img, iw: p.iw, ih: p.ih, grid: { x: p.x, y: p.y, s: p.s }, lines: p.lines, mask: o.mask, marks: o.marks || {}, start: o.start || null, turn: p.turn || 0 }));
   const d = finish(id, rev, m); defs.set(id, d); return d;
 }
 
@@ -64,9 +76,10 @@ function http(req, res, url, door) {
       const img = `${newId()}.${kind}`; write(img, b); return json(res, 200, { img });
     }
     const o = JSON.parse(await body(req, MAX.info)); if (o.id && !room.maps.includes(o.id)) return json(res, 403, { error: 'key' }); if (!o.id && !room.mayAdd()) return json(res, 400, { error: 'many' });
-    const was = o.id ? get(o.id) : null, d = save(o); if (typeof d === 'string') return json(res, 400, { error: d }); room.mapSaved(d.id, was); return json(res, 200, { id: d.id, key: d.key, floor: d.floor });
+    // The map of another game stays as it is: this game gets its own copy.
+    const was = o.id ? get(o.id) : null, copy = !!was && about(o.id).home !== room.mark, d = save(copy ? { ...o, id: null } : o, room.mark); if (typeof d === 'string') return json(res, 400, { error: d }); if (copy) room.mapCopied(was.id, d.id); room.mapSaved(d.id, was); return json(res, 200, { id: d.id, key: d.key, floor: d.floor });
   })().catch((e) => { if (!res.headersSent && !res.destroyed) json(res, e.message === 'size' ? 413 : 400, { error: e.message === 'size' ? 'size' : 'bad' }); });
   return true;
 }
 
-module.exports = { get, http, HEX };
+module.exports = { get, http, about, open, note, HEX };

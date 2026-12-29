@@ -99,6 +99,7 @@ Each shows its work on the test page (`/test`).
 | 69 | Art | Badges | Conditions, wounds and more on the map; wounds by themselves | 👀 |
 | 71 | DM | Ping | The DM and players point at a place on every screen; one point for now | 👀 |
 | 72 | DM | Faster menus | Panel of who was tapped (done), panel over the map and dragging (done), top bar and windows | 🟡 |
+| 74 | Map | Shared maps | Every game on the server can play every ready map; a map can be kept private | 👀 |
 | 73 | Players | Character sheet | Looks like the paper sheet: scores, saves, skills, attacks, spells, features; tap a number to roll | 👀 |
 | 70 | Map | Large creatures | A creature that really takes up 2, 3 or 4 squares | ⬜ |
 | 64 | Map | Traced walls | Draw thin walls on a picture; the fog then clears by itself | ⬜ |

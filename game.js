@@ -658,6 +658,7 @@ class Game {
       const i = way.findIndex((p, j) => way[j + 1] && dist(o, p) <= a.range && this.clear(o, p) && dist(o, way[j + 1]) > a.range); if (i < 0 || i > first) continue; if (i < first) l = []; first = i; l.push([o, a]);
     }
     if (!l.length) return null; for (const [o, a] of l) { this.c.p = (this.c.p || 0) + 1; o.offer = { n: this.c.p, id: t.id, key: a.key }; }
+    this.q.push({ to: 'dm', ev: { e: 'offer', id: t.id, who: l.map(([o]) => o.id) } });
     while (first > 0 && this.at(way[first].x, way[first].y, t).some((o) => !o.hidden)) first--; return way[first]; // not on top of a friend
   }
   endWalk() { delete this.d.walk; for (const o of this.heroes) { delete o.offer; if (o.roll && o.roll.act.a === 'opp') delete o.roll; } }
