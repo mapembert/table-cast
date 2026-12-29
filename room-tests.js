@@ -77,9 +77,9 @@ const stub = { TC_GAME: __filename, TC_TIMES: '{"ping":400}' };
 const TESTS = [
   ['web pages', stub, async () => {
     const pub = (f) => fs.readFileSync(path.join(__dirname, 'public', f), 'utf8'), has = (f) => fs.existsSync(path.join(__dirname, 'public', f));
-    assert.equal((await get('/')).body, pub(has('index.html') ? 'index.html' : 'test.html')); assert.equal((await get('/?code=1234')).code, 200);
-    assert.equal((await get('/test')).body, pub('test.html')); assert.equal((await get('/test/')).code, 200);
-    for (const f of ['tv', 'dm']) { const r = await get('/' + f); assert.equal(r.code, has(f + '.html') ? 200 : 404); if (r.code === 200) assert.equal(r.body, pub(f + '.html')); }
+    const bare = (r) => r.body.replace(/\?v=[0-9a-f]{10}"/g, '"'); assert.equal(bare(await get('/')), pub(has('index.html') ? 'index.html' : 'test.html')); assert.equal((await get('/?code=1234')).code, 200);
+    assert.equal(bare(await get('/test')), pub('test.html')); assert.equal((await get('/test/')).code, 200);
+    for (const f of ['tv', 'dm']) { const r = await get('/' + f); assert.equal(r.code, has(f + '.html') ? 200 : 404); if (r.code === 200) { assert.equal(bare(r), pub(f + '.html')); const l = r.body.match(/(?:src|href)="[\w-]+\.(?:js|css)[^"]*"/g) || []; assert(l.length && l.every((x) => /\?v=[0-9a-f]{10}"$/.test(x)), 'every script and style has a stamp'); const one = /src="([^"]+)"/.exec(r.body)[1]; assert.equal((await get('/' + one)).code, 200); } }
     assert.equal((await get('/playtests.md')).body, fs.readFileSync(path.join(__dirname, 'docs', 'PLAYTESTS.md'), 'utf8')); assert.equal((await get('/roadmap.md')).body, fs.readFileSync(path.join(__dirname, 'docs', 'ROADMAP.md'), 'utf8'));
     assert.equal((await get('/review', { method: 'POST' }, '{"picks":{"name":"x"},"notes":{}}')).code, 200);
     assert.equal(JSON.parse((await get('/review')).body).picks.name, 'x'); assert(fs.existsSync(path.join(DIR, 'review.json')));

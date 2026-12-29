@@ -22,6 +22,7 @@ Read this first. Build against it exactly. If it is wrong or missing something y
 | Phone | `public/index.html`, `public/phone.js`, `public/phone.css`, `public/test-phone.js` |
 | DM | `public/dm.html`, `public/dm.js`, `public/dm.css`, `public/test-dm.js` |
 
+Scripts and styles in the pages get a stamp of their content from the server (`dm.js?v=…`), because Cloudflare makes browsers keep them for 4 hours.
 Routes: `/` phone and tablet, `/tv` (goes straight back to its last game; `/tv?pick`, from the home page, asks which game), `/dm`, `/test`, `/roadmap.md`, `/review`. `?code=1234` on `/`, `/tv` and `/dm` fills in the room (on `/dm`: only for the empty DM seat, so the TV may show that link); `/?home` is the front page, also for a device that has a seat; `/dm#key=ABC234` carries the DM key (after `#`, so it never reaches a log).
 
 ### The test page

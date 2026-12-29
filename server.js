@@ -1,6 +1,6 @@
 'use strict';
 // Table Cast web server: the pages, the /test review page with the roadmap it draws, saving your picks and notes, and the rooms (rooms.js).
-const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
+const http = require('http'), crypto = require('crypto'), fs = require('fs'), path = require('path'), os = require('os');
 const ROOMS = require('./rooms.js');
 
 const PORT = +process.env.PORT || 3700;
@@ -16,6 +16,13 @@ const lanIPs = () => Object.entries(os.networkInterfaces()).flatMap(([name, list
   .map((a) => ({ ip: a.address, far: /vEthernet|WSL|Virtual|VMware|Docker|Tailscale|VPN/i.test(name) || a.address.startsWith('169.254.') }))).sort((a, b) => a.far - b.far).map((a) => a.ip);
 
 const json = (res, code, o) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(o)); };
+// Cloudflare tells browsers to keep scripts and styles for hours, whatever we say. So a page asks for them with a stamp of what is in them: dm.js?v=1a2b3c4d. A new version is a new address.
+const stamps = new Map(); // file -> { at, v }
+function stamp(name) {
+  try { const f = path.join(PUB, name), { mtimeMs: at, size } = fs.statSync(f), had = stamps.get(name); if (had && had.at === at && had.size === size) return had.v;
+    const v = crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 10); stamps.set(name, { at, size, v }); return v; } catch { return ''; }
+}
+const stamped = (html) => html.replace(/((?:src|href)=")(\/?)([\w-]+\.(?:js|css))"/g, (all, a, root, name) => { const v = stamp(name); return v ? `${a}${root}${name}?v=${v}"` : all; });
 // { picks: { classes: 'Fighter,Rogue' }, notes: { Art: '...' } }. Short plain strings only.
 const tidy = (o, max) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).slice(0, 40).map(([k, v]) => [String(k).slice(0, 40), String(v).slice(0, max)]));
 
@@ -51,7 +58,7 @@ const server = http.createServer((req, res) => {
   if (file !== ROADMAP && file !== PLAYTESTS && !file.startsWith(PUB + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404); return res.end('Not found'); }
-    res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'text/plain; charset=utf-8', 'cache-control': 'no-cache' }); res.end(data);
+    res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'text/plain; charset=utf-8', 'cache-control': 'no-cache' }); res.end(path.extname(file) === '.html' ? stamped(data.toString('utf8')) : data);
   });
 });
 const live = ROOMS.attach(server, { lan: () => { const ip = lanIPs()[0]; return ip ? `http://${ip}:${PORT}` : null; } });
